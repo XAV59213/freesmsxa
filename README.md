@@ -2,7 +2,7 @@
 
 ![Logo](https://raw.githubusercontent.com/XAV59213/freesmsxa/main/images/logo.png)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Release](https://img.shields.io/github/v/release/XAV59213/freesmsxa?label=release)](https://github.com/XAV59213/freesmsxa/releases/latest) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/freesmsxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/freesmsxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/freesmsxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/freesmsxa/actions/workflows/validate.yaml) [![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL%20v2.1-blue.svg)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/XAV59213/freesmsxa/total.svg?label=Downloads)](https://github.com/XAV59213/freesmsxa/releases) [![Version](https://img.shields.io/github/v/release/XAV59213/freesmsxa?label=VERSION&color=blue)](https://github.com/XAV59213/freesmsxa/releases/latest) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2025.12.0-41BDF5.svg)](https://www.home-assistant.io) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/freesmsxa?style=social)](https://github.com/XAV59213/freesmsxa/stargazers)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz) [![Release](https://img.shields.io/github/v/release/XAV59213/freesmsxa?label=release)](https://github.com/XAV59213/freesmsxa/releases/latest) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/freesmsxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/freesmsxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/freesmsxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/freesmsxa/actions/workflows/validate.yaml) [![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL%20v2.1-blue.svg)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/XAV59213/freesmsxa/total.svg?label=Downloads)](https://github.com/XAV59213/freesmsxa/releases) [![Version](https://img.shields.io/github/v/release/XAV59213/freesmsxa?label=VERSION&color=blue)](https://github.com/XAV59213/freesmsxa/releases/latest) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2025.12.0-41BDF5.svg)](https://www.home-assistant.io) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/freesmsxa?style=social)](https://github.com/XAV59213/freesmsxa/stargazers)
 
 [![Discuter sur Forum Domotique](docs/badges/forum-domotique-badge-40.svg)](https://forumdomotique.com/forums/topic/110-%F0%9F%93%A8-free-mobile-sms-xa-int%C3%A9gration-home-assistant/) [![Site Forum Domotique](https://raw.githubusercontent.com/XAV59213/forumdomotique/main/assets/images/badge-site-forumdomotique.svg)](https://xav59213.github.io/forumdomotique/)
 
@@ -63,17 +63,12 @@ Shortcut:
 
 ## 🧰 Installation
 
-1. Ouvre **HACS > Intégrations**
-2. Clique sur **les trois points > Dépôts personnalisés**
-3. Ajoute :
-   ```
-   https://github.com/XAV59213/freesmsxa
-   ```
-4. Sélectionne la catégorie `Intégration`
-5. Installe **Free Mobile SMS XA**
-6. Redémarre Home Assistant
-7. Va dans **Paramètres > Appareils et services > Ajouter une intégration**
-8. Cherche `Free Mobile SMS XA` et ajoute une ligne
+1. Ouvre **HACS**
+2. Recherche **Free Mobile SMS XA**
+3. Télécharge l'intégration
+4. Redémarre Home Assistant
+5. Va dans **Paramètres > Appareils et services > Ajouter une intégration**
+6. Cherche `Free Mobile SMS XA` et ajoute une ligne
 
 ---
 
