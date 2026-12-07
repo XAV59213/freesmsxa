@@ -6,6 +6,8 @@
 
 [![Discuter sur Forum Domotique](docs/badges/forum-domotique-badge-40.svg)](https://forumdomotique.com/forums/topic/110-%F0%9F%93%A8-free-mobile-sms-xa-int%C3%A9gration-home-assistant/) [![Site Forum Domotique](https://raw.githubusercontent.com/XAV59213/forumdomotique/main/assets/images/badge-site-forumdomotique.svg)](https://xav59213.github.io/forumdomotique/)
 
+📖 Guides, tests et toutes mes intégrations en français sur [ma vitrine](https://xav59213.github.io/forumdomotique/mes-integrations/)
+
 [![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
 
 ## Via HACS (recommandé)
