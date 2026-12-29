@@ -68,11 +68,17 @@
         "title": "Free Mobile SMS XA options",
         "data": {
           "test_message": "Test SMS message",
-          "debug": "Enable debug logging"
+          "debug": "Enable debug logging",
+          "panel_enabled": "Show the Free Mobile SMS sidebar panel",
+          "panel_title": "Sidebar panel title",
+          "panel_admin_only": "Restrict the sidebar panel to administrators"
         },
         "data_description": {
           "test_message": "Text sent only when the Test SMS button is pressed.",
-          "debug": "Enable integration debug logging without SMS content or line user IDs."
+          "debug": "Enable integration debug logging without SMS content or line user IDs.",
+          "panel_enabled": "Adds a Free Mobile SMS entry to the sidebar. With several lines, the panel is shown if at least one line enables it.",
+          "panel_title": "Name displayed in the sidebar (Free Mobile SMS by default).",
+          "panel_admin_only": "When enabled, only administrators see the panel."
         }
       }
     }

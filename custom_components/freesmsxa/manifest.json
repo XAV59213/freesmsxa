@@ -10,7 +10,8 @@
   "config_flow": true,
   "dependencies": [
     "frontend",
-    "http"
+    "http",
+    "panel_custom"
   ],
   "documentation": "https://github.com/XAV59213/freesmsxa",
   "integration_type": "service",

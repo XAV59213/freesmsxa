@@ -32,6 +32,7 @@
 - 🔍 Diagnostics téléchargeables (clé API masquée) + option logs debug
 - 🔘 Bouton test SMS personnalisable
 - 📱 Carte Lovelace native **Envoyer un SMS** (`custom:freesmsxa-send-card`)
+- 📌 Panneau latéral **Free Mobile SMS** dans le menu de gauche (désactivable dans les options)
 - 🔁 Reconfiguration de la clé API sans supprimer l’entrée
 
 ---
@@ -156,6 +157,27 @@ type: custom:freesmsxa-send-card
 Si la carte n’apparaît pas : **Paramètres → Tableaux de bord → ⋮ → Ressources** et ajoute `/freesmsxa/freesmsxa-send-card.js` en module JavaScript, puis redémarre l’app.
 
 Compteur 160 caractères intégré. Destinataires détectés automatiquement, option **TOUS LE MONDE !**.
+
+---
+
+## 📌 Panneau latéral — Free Mobile SMS
+
+L'intégration peut ajouter une entrée **Free Mobile SMS** dans le menu de gauche de Home Assistant. Le panneau reprend les informations de la carte « Téléphone portable » :
+
+- **une carte par destinataire**, détecté automatiquement parmi les lignes Free Mobile SMS XA configurées (aucun nom ni aucune entité à saisir) : état, nombre de SMS envoyés, SMS du jour, dernier envoi, entité `notify`, historique des derniers SMS (date, envoyé ou échec, longueur, motif d'échec) ;
+- le **bouton Test SMS** de la ligne, s'il est activé (il est désactivé par défaut dans le registre d'entités) ;
+- l'**entité de mise à jour** de l'intégration fournie par HACS, si elle existe ;
+- un bloc **Envoyer un message** : choix du destinataire (ou **Tous les destinataires**), texte, bouton **Envoyer**.
+
+Un SMS n'est envoyé que lorsque tu cliques sur **Envoyer** ou sur **Test SMS** dans le panneau. L'envoi passe par l'action `notify.send_message` de l'entité notify de la ligne.
+
+**Réglages** : **Paramètres > Appareils et services > Free Mobile SMS XA > Configurer** (options d'une ligne) :
+
+- **Afficher le panneau latéral Free Mobile SMS** (`panel_enabled`) : activé par défaut. Avec plusieurs lignes, le panneau reste affiché tant qu'au moins une ligne l'active ; pour le masquer, désactive-le sur chaque ligne.
+- **Titre du panneau latéral** (`panel_title`) : `Free Mobile SMS` par défaut.
+- **Réserver le panneau latéral aux administrateurs** (`panel_admin_only`) : désactivé par défaut.
+
+Le changement d'option recharge la ligne et met le panneau à jour. Le panneau est retiré quand la dernière ligne est déchargée ou supprimée. Il suit le thème clair ou sombre et s'adapte au téléphone.
 
 ---
 

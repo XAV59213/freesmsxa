@@ -23,6 +23,18 @@ ATTR_MESSAGE = "message"
 URL_BASE = "/freesmsxa"
 CARD_FILENAME = "freesmsxa-send-card.js"
 STATIC_CARD_PATH = f"{URL_BASE}/{CARD_FILENAME}"
+PANEL_FILENAME = "freesmsxa-panel.js"
+PANEL_URL_PATH = "free-mobile-sms"
+PANEL_COMPONENT_NAME = "freesmsxa-panel"
+PANEL_ICON = "mdi:message-text"
+
+CONF_PANEL_ENABLED = "panel_enabled"
+CONF_PANEL_TITLE = "panel_title"
+CONF_PANEL_ADMIN_ONLY = "panel_admin_only"
+DEFAULT_PANEL_ENABLED = True
+DEFAULT_PANEL_TITLE = "Free Mobile SMS"
+DEFAULT_PANEL_ADMIN_ONLY = False
+
 JSMODULES = [
     {
         "name": "Envoyer un SMS",

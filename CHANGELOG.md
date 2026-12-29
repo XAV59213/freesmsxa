@@ -4,6 +4,20 @@ All notable changes to the Free Mobile SMS XA Home Assistant integration will be
 
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
+## [Unreleased]
+
+### FR
+
+- Nouveau panneau latéral **Free Mobile SMS** dans le menu de gauche : une carte par destinataire détecté automatiquement (état, SMS envoyés, SMS du jour, dernier envoi, entité notify, bouton Test SMS, mise à jour HACS, historique), plus un bloc « Envoyer un message ». Un SMS n'est envoyé que sur un clic explicite.
+- Nouvelles options par ligne : afficher le panneau (activé par défaut), titre du panneau, réservé aux administrateurs. Le panneau est enregistré sans doublon au rechargement et retiré au déchargement de la dernière ligne.
+- Aucun changement de version ni de comportement existant dans cette entrée non publiée.
+
+### EN
+
+- New **Free Mobile SMS** sidebar panel: one card per automatically detected recipient (status, SMS sent, SMS today, last send, notify entity, Test SMS button, HACS update, history), plus a "Send a message" block. An SMS is only sent on an explicit click.
+- New per-line options: show the panel (enabled by default), panel title, administrators only. The panel is registered without duplicates on reload and removed when the last line is unloaded.
+- No version change and no change to existing behaviour in this unreleased entry.
+
 ## [6.12.14] - 2026-11-20
 
 ### FR

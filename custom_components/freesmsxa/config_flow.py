@@ -19,7 +19,13 @@ from .const import (
     API_STATUS_OK,
     API_TIMEOUT,
     CONF_DEBUG,
+    CONF_PANEL_ADMIN_ONLY,
+    CONF_PANEL_ENABLED,
+    CONF_PANEL_TITLE,
     CONF_PHONE_NUMBER,
+    DEFAULT_PANEL_ADMIN_ONLY,
+    DEFAULT_PANEL_ENABLED,
+    DEFAULT_PANEL_TITLE,
     CONF_SEND_TEST_SMS,
     CONF_TEST_MESSAGE,
     DEFAULT_TEST_MESSAGE,
@@ -213,7 +219,18 @@ class FreeSMSOptionsFlowHandler(config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manage the options."""
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            # Keep panel settings saved earlier when a submission omits them.
+            data = {
+                key: value
+                for key, value in self.config_entry.options.items()
+                if key in (CONF_PANEL_ENABLED, CONF_PANEL_TITLE, CONF_PANEL_ADMIN_ONLY)
+            }
+            data.update(user_input)
+            if CONF_PANEL_TITLE in data:
+                data[CONF_PANEL_TITLE] = (
+                    str(data[CONF_PANEL_TITLE] or "").strip() or DEFAULT_PANEL_TITLE
+                )
+            return self.async_create_entry(title="", data=data)
 
         return self.async_show_form(
             step_id="init",
@@ -230,6 +247,30 @@ class FreeSMSOptionsFlowHandler(config_entries.OptionsFlowWithReload):
                     Optional(
                         CONF_DEBUG,
                         default=self.config_entry.options.get(CONF_DEBUG, False),
+                    ): bool,
+                    Optional(
+                        CONF_PANEL_ENABLED,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_PANEL_ENABLED, DEFAULT_PANEL_ENABLED
+                            )
+                        },
+                    ): bool,
+                    Optional(
+                        CONF_PANEL_TITLE,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_PANEL_TITLE, DEFAULT_PANEL_TITLE
+                            )
+                        },
+                    ): str,
+                    Optional(
+                        CONF_PANEL_ADMIN_ONLY,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_PANEL_ADMIN_ONLY, DEFAULT_PANEL_ADMIN_ONLY
+                            )
+                        },
                     ): bool,
                 }
             ),
