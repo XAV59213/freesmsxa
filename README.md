@@ -171,10 +171,18 @@ L'intégration peut ajouter une entrée **Free Mobile SMS** dans le menu de gauc
 
 Un SMS n'est envoyé que lorsque tu cliques sur **Envoyer** ou sur **Test SMS** dans le panneau. L'envoi passe par l'action `notify.send_message` de l'entité notify de la ligne.
 
+**Photo de profil et nom** : chaque carte affiche un avatar rond et le nom du destinataire.
+
+- **Personne associée (facultatif)** (`person_entity`) : dans les options de la ligne, choisis une entité `person` de Home Assistant. Le panneau affiche sa photo de profil et son nom. Les noms et photos suivent les modifications faites dans Home Assistant.
+- **Nom affiché personnalisé (facultatif)** (`display_name`) : remplace le nom affiché, tout en conservant la photo de la personne associée.
+- Sans personne associée, avec une personne introuvable ou si l'image ne se charge pas, le panneau affiche un rond coloré avec les initiales. Sans nom personnalisé ni personne associée, le nom de la ligne est utilisé.
+- Vide ces deux champs pour revenir à l'affichage automatique. Ces réglages sont propres à chaque ligne.
+
 **Réglages** : **Paramètres > Appareils et services > Free Mobile SMS XA > Configurer** (options d'une ligne) :
 
 - **Afficher le panneau latéral Free Mobile SMS** (`panel_enabled`) : activé par défaut. Avec plusieurs lignes, le panneau reste affiché tant qu'au moins une ligne l'active ; pour le masquer, désactive-le sur chaque ligne.
 - **Titre du panneau latéral** (`panel_title`) : `Free Mobile SMS` par défaut.
+- **Personne associée** et **nom affiché personnalisé** : voir ci-dessus.
 - **Réserver le panneau latéral aux administrateurs** (`panel_admin_only`) : désactivé par défaut.
 
 Le changement d'option recharge la ligne et met le panneau à jour. Le panneau est retiré quand la dernière ligne est déchargée ou supprimée. Il suit le thème clair ou sombre et s'adapte au téléphone.

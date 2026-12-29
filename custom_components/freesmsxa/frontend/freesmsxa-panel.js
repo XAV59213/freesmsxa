@@ -181,7 +181,24 @@
       if (!status && !notify && !button) continue;
       const statusState = status ? states[status] : undefined;
       const attrs = (statusState && statusState.attributes) || {};
+      const text = (value) => (typeof value === "string" ? value.trim() : "");
+      // The status sensor loses its attributes while unavailable; the other
+      // entities of the same line mirror the profile settings.
+      const profileId = [status, byKey("sms_count"), byKey("sms_today"), notify]
+        .concat(group.items.map((i) => i.entityId))
+        .find((id) => {
+          const a = id && states[id] && states[id].attributes;
+          return a && states[id].state !== "unavailable" && ("person_entity" in a || "display_name" in a);
+        });
+      const profile = profileId ? states[profileId].attributes : {};
+      const linked = text(profile.person_entity);
+      const personEntity = linked.startsWith("person.") ? linked : null;
+      const personState = personEntity ? states[personEntity] : undefined;
+      const personAttrs = (personState && personState.attributes) || {};
+      const personAvailable = personState && personState.state !== "unavailable";
       const name =
+        text(profile.display_name) ||
+        (personAvailable && text(personAttrs.friendly_name)) ||
         (typeof attrs.alias === "string" && attrs.alias.trim()) ||
         deviceName(hass, group.deviceId) ||
         (notify && friendlyName(hass, notify)) ||
@@ -190,6 +207,8 @@
       recipients.push({
         key: group.key,
         name: String(name),
+        person: personEntity,
+        picture: personAvailable ? imageUrl(hass, personAttrs.entity_picture) : "",
         status,
         count: byKey("sms_count") || null,
         today: byKey("sms_today") || null,
@@ -199,6 +218,33 @@
     }
     recipients.sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
     return recipients;
+  }
+
+  function imageUrl(hass, value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    const url = value.trim();
+    if (/^https?:\/\//i.test(url) || /^data:image\/(png|jpeg|gif|webp|svg\+xml);/i.test(url)) return url;
+    if (url.startsWith("/") && !url.startsWith("//")) {
+      return typeof hass.hassUrl === "function" ? hass.hassUrl(url) : url;
+    }
+    return "";
+  }
+
+  function initials(name) {
+    const words = String(name || "").trim().split(/\s+/).map((word) => {
+      const match = word.match(/[\p{L}\p{N}]/u);
+      return match ? match[0] : "";
+    }).filter(Boolean);
+    if (!words.length) return "?";
+    const first = words[0];
+    const last = words.length > 1 ? words[words.length - 1] : "";
+    return (first + last).toLocaleUpperCase();
+  }
+
+  function avatarColor(name) {
+    let hash = 0;
+    for (const ch of String(name || "")) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    return `hsl(${hash % 360}, 48%, 38%)`;
   }
 
   /** HACS update entity of this integration, if HACS exposes one. */
@@ -255,6 +301,7 @@
       this._feedback = "";
       this._feedbackKind = "";
       this._signature = "";
+      this._brokenImages = new Set();
       this.attachShadow({ mode: "open" });
     }
 
@@ -317,6 +364,20 @@
             padding: 16px;
           }
           .card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 500; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+          .profile-header { align-items: center; margin-bottom: 12px; }
+          .profile-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+          .profile-name { overflow-wrap: anywhere; }
+          .avatar {
+            position: relative; flex: 0 0 48px; width: 48px; height: 48px;
+            border-radius: 50%; overflow: hidden; display: inline-flex;
+            align-items: center; justify-content: center;
+            border: 2px solid var(--divider-color, #e0e0e0);
+            color: #fff; font-size: 17px; font-weight: 500; line-height: 1;
+          }
+          .avatar img {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            object-fit: cover; border-radius: 50%;
+          }
           .big { font-size: 28px; font-weight: 500; }
           .big small { font-size: 14px; opacity: .7; font-weight: 400; }
           .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, #eee); white-space: nowrap; }
@@ -402,6 +463,14 @@
         this._message = ev.target.value;
         this._updateCounter();
       });
+      // Image errors do not bubble; capture them and reveal the initials underneath.
+      this._els.cards.addEventListener("error", (ev) => {
+        const img = ev.target;
+        if (img && img.tagName === "IMG" && img.dataset.avatar !== undefined) {
+          this._brokenImages.add(img.dataset.avatar);
+          img.remove();
+        }
+      }, true);
       // Sending only happens here, on an explicit click.
       this._els.send.addEventListener("click", () => this._send());
       this._els.cards.addEventListener("click", (ev) => {
@@ -490,9 +559,12 @@
         ? `<button class="btn secondary" type="button" data-action="test" data-entity="${escapeHtml(recipient.button)}">${escapeHtml(labels.test)}</button>`
         : "";
 
+      const picture = recipient.picture && !this._brokenImages.has(recipient.picture)
+        ? `<img src="${escapeHtml(recipient.picture)}" alt="" data-avatar="${escapeHtml(recipient.picture)}">`
+        : "";
       return `
         <article class="card" data-recipient="${escapeHtml(recipient.key)}">
-          <h3><span>${escapeHtml(recipient.name)}</span><span class="badge ${this._badgeClass(recipient.status)}">${escapeHtml(this._stateText(recipient.status, labels))}</span></h3>
+          <h3 class="profile-header"><span class="profile-row"><span class="avatar" aria-hidden="true" style="background-color: ${avatarColor(recipient.name)}"><span>${escapeHtml(initials(recipient.name))}</span>${picture}</span><span class="profile-name">${escapeHtml(recipient.name)}</span></span><span class="badge ${this._badgeClass(recipient.status)}">${escapeHtml(this._stateText(recipient.status, labels))}</span></h3>
           <div class="big">${escapeHtml(count)} <small>${escapeHtml(labels.count)}</small></div>
           <dl>${rows.join("")}</dl>
           <div class="history"><h4>${escapeHtml(labels.history)}</h4>${history}</div>

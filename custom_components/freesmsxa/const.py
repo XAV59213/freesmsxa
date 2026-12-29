@@ -35,6 +35,9 @@ DEFAULT_PANEL_ENABLED = True
 DEFAULT_PANEL_TITLE = "Free Mobile SMS"
 DEFAULT_PANEL_ADMIN_ONLY = False
 
+CONF_PERSON_ENTITY = "person_entity"
+CONF_DISPLAY_NAME = "display_name"
+
 JSMODULES = [
     {
         "name": "Envoyer un SMS",

@@ -71,16 +71,23 @@
           "debug": "Activer les logs de débogage",
           "panel_enabled": "Afficher le panneau latéral Free Mobile SMS",
           "panel_title": "Titre du panneau latéral",
-          "panel_admin_only": "Réserver le panneau latéral aux administrateurs"
+          "panel_admin_only": "Réserver le panneau latéral aux administrateurs",
+          "person_entity": "Personne associée (facultatif)",
+          "display_name": "Nom affiché personnalisé (facultatif)"
         },
         "data_description": {
           "test_message": "Texte envoyé uniquement lors de l’appui sur le bouton Test SMS.",
           "debug": "Active les logs de diagnostic de l’intégration, sans texte SMS ni identifiant de ligne.",
           "panel_enabled": "Ajoute une entrée Free Mobile SMS dans le menu latéral. Avec plusieurs lignes, le panneau est affiché si au moins une ligne l'active.",
           "panel_title": "Nom affiché dans le menu latéral (Free Mobile SMS par défaut).",
-          "panel_admin_only": "Si activé, seuls les administrateurs voient le panneau."
+          "panel_admin_only": "Si activé, seuls les administrateurs voient le panneau.",
+          "person_entity": "Choisis une personne Home Assistant pour afficher sa photo de profil et son nom dans le panneau latéral. Vide ce champ pour retirer l’association.",
+          "display_name": "Remplace le nom affiché dans le panneau latéral. Laisse vide pour utiliser la personne associée ou le nom de la ligne."
         }
       }
+    },
+    "error": {
+      "invalid_person": "Choisis une entité personne."
     }
   },
   "entity": {

@@ -105,5 +105,91 @@ assert(select.includes("__all__") && select.includes("notify.line1") && select.i
   const p3 = new Panel();
   p3.hass = { language: "fr", states: {}, entities: {}, callService: async () => {} };
   assert(p3._ids.get("cards").innerHTML.includes("Aucune ligne"));
+
+  // Profile avatars: linked person, custom name, fallbacks and broken images.
+  {
+    const base = line(1, "devProfile", "Destinataire 1", 3);
+    const profile = { person_entity: "person.alex" };
+    const h = {
+      language: "fr",
+      entities: base.entities,
+      devices: {},
+      states: {
+        ...base.states,
+        "sensor.line1_status": { state: "Idle", attributes: { ...base.states["sensor.line1_status"].attributes, ...profile } },
+        "person.alex": { state: "home", attributes: { friendly_name: "Alex", entity_picture: "/local/alex.svg" } },
+      },
+      callService: async () => { throw new Error("must not send"); },
+    };
+    const p = new Panel();
+    const render = () => { p.hass = { ...h }; return p._ids.get("cards").innerHTML; };
+    let html = render();
+    assert(html.includes('<span class="profile-name">Alex</span>'));
+    assert(html.includes('<img src="/local/alex.svg"'));
+    assert(p._ids.get("recipient").innerHTML.includes(">Alex<"));
+
+    // The linked person's updates are reflected immediately.
+    h.states = { ...h.states, "person.alex": { state: "home", attributes: { friendly_name: "Camille Martin", entity_picture: "/local/camille.svg" } } };
+    html = render();
+    assert(html.includes('<span class="profile-name">Camille Martin</span>'));
+    assert(html.includes(">CM<"));
+
+    // A broken image reveals the initials and is not requested again on rerender.
+    let removed = false;
+    const cardsEl = p._ids.get("cards");
+    const img = { tagName: "IMG", dataset: { avatar: "/local/camille.svg" }, remove() { removed = true; } };
+    for (const fn of cardsEl.listeners.error || []) fn({ target: img });
+    assert(removed);
+    p._render(true);
+    html = cardsEl.innerHTML;
+    assert(!html.includes("<img"));
+    assert(html.includes(">CM<"));
+
+    // Custom name wins while retaining the linked person's picture.
+    h.states = {
+      ...h.states,
+      "sensor.line1_status": { state: "Idle", attributes: { ...base.states["sensor.line1_status"].attributes, person_entity: "person.alex", display_name: "Sam " + payload } },
+    };
+    html = render();
+    assert(html.includes('<span class="profile-name">Sam '));
+    assert(!html.includes(payload));
+
+    // Unavailable status: use the profile mirrored by another entity of the same line.
+    h.states = {
+      ...h.states,
+      "sensor.line1_status": { state: "unavailable", attributes: {} },
+      "notify.line1": { state: "unknown", attributes: { display_name: "Sam" } },
+    };
+    html = render();
+    assert(html.includes('<span class="profile-name">Sam</span>'));
+
+    // Missing linked person falls back to the line name and colored initials.
+    h.states = {
+      ...base.states,
+      "sensor.line1_status": { state: "Idle", attributes: { ...base.states["sensor.line1_status"].attributes, person_entity: "person.missing" } },
+    };
+    html = render();
+    assert(html.includes('<span class="profile-name">Destinataire 1</span>'));
+    assert(html.includes(">D1<"));
+    assert(/background-color: hsl\(\d+, 48%, 38%\)/.test(html));
+    assert(!html.includes("<img"));
+
+    // No linked person: device name fallback when there is no alias.
+    h.states = { ...base.states, "sensor.line1_status": { state: "Idle", attributes: { sms_count: 0, sms_log: [] } } };
+    h.devices = { devProfile: { name: "Ligne démo" } };
+    html = render();
+    assert(html.includes('<span class="profile-name">Ligne démo</span>'));
+    assert(html.includes(">LD<"));
+
+    // Unsafe image URLs are ignored.
+    h.states = {
+      ...h.states,
+      "sensor.line1_status": { state: "Idle", attributes: { ...base.states["sensor.line1_status"].attributes, person_entity: "person.alex" } },
+      "person.alex": { state: "home", attributes: { friendly_name: "Alex", entity_picture: "javascript:alert(1)" } },
+    };
+    html = render();
+    assert(!html.includes("<img"));
+    assert(html.includes(">A<"));
+  }
   console.log("panel probes passed");
 })().catch((e) => { console.error(e); process.exit(1); });

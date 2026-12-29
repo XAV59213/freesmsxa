@@ -71,16 +71,23 @@
           "debug": "Enable debug logging",
           "panel_enabled": "Show the Free Mobile SMS sidebar panel",
           "panel_title": "Sidebar panel title",
-          "panel_admin_only": "Restrict the sidebar panel to administrators"
+          "panel_admin_only": "Restrict the sidebar panel to administrators",
+          "person_entity": "Linked person (optional)",
+          "display_name": "Custom display name (optional)"
         },
         "data_description": {
           "test_message": "Text sent only when the Test SMS button is pressed.",
           "debug": "Enable integration debug logging without SMS content or line user IDs.",
           "panel_enabled": "Adds a Free Mobile SMS entry to the sidebar. With several lines, the panel is shown if at least one line enables it.",
           "panel_title": "Name displayed in the sidebar (Free Mobile SMS by default).",
-          "panel_admin_only": "When enabled, only administrators see the panel."
+          "panel_admin_only": "When enabled, only administrators see the panel.",
+          "person_entity": "Choose a Home Assistant person to show their profile picture and name in the sidebar panel. Clear this field to unlink them.",
+          "display_name": "Overrides the name shown in the sidebar panel. Leave empty to use the linked person or the line name."
         }
       }
+    },
+    "error": {
+      "invalid_person": "Choose a person entity."
     }
   },
   "entity": {

@@ -1,3 +1,4 @@
+import re
 """Sidebar panel « Free Mobile SMS »: registration, option, reload/unload safety."""
 import json
 from pathlib import Path
@@ -196,7 +197,8 @@ def test_panel_translations_and_manifest():
 
 def test_panel_js_discovers_recipients_without_hardcoded_entities():
     js = (SOURCE / "frontend/freesmsxa-panel.js").read_text()
-    assert "person." not in js
+    # Checking the domain prefix is fine; a specific person entity is not.
+    assert not re.search(r"person\.[a-z0-9_]", js)
     assert "panel_custom" not in js
     for name in ("Maman", "Papa", "Xavier"):
         assert name not in js

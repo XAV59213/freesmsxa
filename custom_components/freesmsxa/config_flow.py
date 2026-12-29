@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_ACCESS_TOKEN, CONF_NAME, CONF_USERNAME
-from homeassistant.core import callback
+from homeassistant.core import callback, valid_entity_id
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.helpers import selector
 
@@ -19,9 +19,11 @@ from .const import (
     API_STATUS_OK,
     API_TIMEOUT,
     CONF_DEBUG,
+    CONF_DISPLAY_NAME,
     CONF_PANEL_ADMIN_ONLY,
     CONF_PANEL_ENABLED,
     CONF_PANEL_TITLE,
+    CONF_PERSON_ENTITY,
     CONF_PHONE_NUMBER,
     DEFAULT_PANEL_ADMIN_ONLY,
     DEFAULT_PANEL_ENABLED,
@@ -230,6 +232,22 @@ class FreeSMSOptionsFlowHandler(config_entries.OptionsFlowWithReload):
                 data[CONF_PANEL_TITLE] = (
                     str(data[CONF_PANEL_TITLE] or "").strip() or DEFAULT_PANEL_TITLE
                 )
+            # Profile fields are optional: clearing them in the form unlinks the
+            # person or restores the automatic display name.
+            for key in (CONF_PERSON_ENTITY, CONF_DISPLAY_NAME):
+                value = data.get(key)
+                cleaned = value.strip() if isinstance(value, str) else ""
+                if cleaned:
+                    data[key] = cleaned
+                else:
+                    data.pop(key, None)
+            person = data.get(CONF_PERSON_ENTITY)
+            if person and (
+                not person.startswith("person.") or not valid_entity_id(str(person))
+            ):
+                form = await self.async_step_init()
+                form["errors"] = {CONF_PERSON_ENTITY: "invalid_person"}
+                return form
             return self.async_create_entry(title="", data=data)
 
         return self.async_show_form(
@@ -264,6 +282,24 @@ class FreeSMSOptionsFlowHandler(config_entries.OptionsFlowWithReload):
                             )
                         },
                     ): str,
+                    Optional(
+                        CONF_PERSON_ENTITY,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_PERSON_ENTITY
+                            )
+                        },
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="person")
+                    ),
+                    Optional(
+                        CONF_DISPLAY_NAME,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_DISPLAY_NAME, ""
+                            )
+                        },
+                    ): selector.TextSelector(),
                     Optional(
                         CONF_PANEL_ADMIN_ONLY,
                         description={
