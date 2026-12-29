@@ -113,6 +113,9 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             }
         ),
     )
+    from .panel_api import async_register_panel_api
+
+    async_register_panel_api(hass)
     await JSModuleRegistration(hass).async_register()
     return True
 

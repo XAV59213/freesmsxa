@@ -259,6 +259,9 @@ async def async_register_panel(
         return False
     if getattr(hass, "http", None) is None:
         return False
+    from ..panel_api import async_register_panel_api
+
+    async_register_panel_api(hass)
     await _ensure_static_path(hass)
     clean_title = str(title or DEFAULT_PANEL_TITLE).strip() or DEFAULT_PANEL_TITLE
     version = await _panel_asset_version(hass)

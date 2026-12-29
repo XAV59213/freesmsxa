@@ -1,3 +1,4 @@
+function cardsOf(p) { return p._ids.get('cards').innerHTML; }
 // Node probes for the sidebar panel: discovery, escaping, send only on click.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -92,8 +93,9 @@ assert(select.includes("__all__") && select.includes("notify.line1") && select.i
   panel._recipient = "__all__";
   await panel._send();
   assert.equal(JSON.stringify(calls[1][2].entity_id), JSON.stringify(["notify.line2", "notify.line1"]));
-  await panel._pressTest("button.line1_test");
-  assert.equal(calls[2][0], "button");
+  // Without panel API data the test action is still visible, but cannot send.
+  assert(cardsOf(panel).includes('data-action="test"'));
+  assert.equal(calls.length, 2);
 
   // Fallback without registry: status sensors with sms_log
   const p2 = new Panel();
@@ -190,6 +192,143 @@ assert(select.includes("__all__") && select.includes("notify.line1") && select.i
     html = render();
     assert(!html.includes("<img"));
     assert(html.includes(">A<"));
+  }
+
+  // Test SMS without a button entity, history controls, presets and summary.
+  {
+    const one = line(1, "devOne", "Alex", 8);
+    const two = line(2, "devTwo", "Camille", 2);
+    delete one.entities["button.line1_test"];
+    delete one.states["button.line1_test"];
+    const logs = [];
+    for (let i = 0; i < 55; i++) {
+      logs.push({ time: "2026-12-28T10:00:00+01:00", status: i % 5 === 0 ? "failed" : "sent", length: 10, error: i % 5 === 0 ? "quota_exceeded" : undefined });
+    }
+    one.states["sensor.line1_status"] = { state: "Idle", attributes: { alias: "Alex", sms_count: 8, sms_today: 3, sms_log: logs } };
+    two.states["sensor.line2_status"] = { state: "unavailable", attributes: {} };
+    const server = [
+      { entry_id: "entry-one", device_ids: ["devOne"], entity_ids: Object.keys(one.entities), can_send_test: true,
+        test_message: "Configured " + payload, quick_messages: ["Hello", payload] },
+      { entry_id: "entry-two", device_ids: ["devTwo"], entity_ids: Object.keys(two.entities), can_send_test: true,
+        test_message: "Second test", quick_messages: ["Call me"], status: "Error", sms_today: 2,
+        sms_log: [{ time: "2026-12-28T10:00:00+01:00", status: "failed", error: "connection_error" }] },
+    ];
+    const ws = [];
+    const services = [];
+    let failTest = false;
+    const h = {
+      language: "fr",
+      entities: { ...one.entities, ...two.entities },
+      states: { ...one.states, ...two.states },
+      devices: {},
+      callService: async (...args) => { services.push(args); },
+      callWS: async (msg) => {
+        ws.push(msg);
+        if (msg.type === "freesmsxa/panel_data") return { lines: server };
+        if (failTest) throw new Error("Demo failure");
+        return { sent: true };
+      },
+    };
+    const p = new Panel();
+    p.hass = h;
+    await new Promise((resolve) => setImmediate(resolve));
+    const cards = () => p._ids.get("cards").innerHTML;
+    const article = (key) => cards().split("<article").find((part) => part.includes('data-recipient="' + key + '">')) || "";
+    const click = (id, dataset) => {
+      const target = { dataset, disabled: false, closest() { return this; } };
+      for (const fn of p._ids.get(id).listeners.click || []) fn({ target });
+    };
+    const count = (html, re) => (html.match(re) || []).length;
+    const sentTests = () => ws.filter((m) => m.type === "freesmsxa/send_test");
+
+    assert.equal(count(cards(), /data-action="test"/g), 2, "test action exists even without button entities");
+
+    // Summary: today = 3 + 2; first 50 entries contain 10 failures, plus one on the unavailable line.
+    assert.deepEqual(
+      [...p._ids.get("summary").innerHTML.matchAll(/class="tile-value">(\d+)</g)].map((m) => m[1]),
+      ["5", "11", "1"]
+    );
+    assert(p._ids.get("summary").innerHTML.includes("SMS envoyés aujourd"));
+
+    assert.equal(count(article("devOne"), /<li>/g), 4);
+    assert(article("devOne").includes("Voir plus"));
+    click("cards", { action: "history-toggle", recipient: "devOne" });
+    assert.equal(count(article("devOne"), /<li>/g), 50);
+    assert(article("devOne").includes("Voir moins"));
+    assert.equal(count(article("devTwo"), /<li>/g), 1, "history controls are independent per card");
+    p.hass = { ...h };
+    assert.equal(count(article("devOne"), /<li>/g), 50, "expanded state survives updates");
+
+    click("cards", { action: "history-filter", recipient: "devOne", filter: "failed" });
+    assert.equal(count(article("devOne"), /<li>/g), 4);
+    assert(!article("devOne").includes("Envoyé ·"));
+    click("cards", { action: "history-toggle", recipient: "devOne" });
+    assert.equal(count(article("devOne"), /<li>/g), 10);
+    click("cards", { action: "history-filter", recipient: "devOne", filter: "sent" });
+    assert(article("devOne").includes("Envoyé ·"));
+    assert(!article("devOne").includes("Échec ·"));
+    click("cards", { action: "history-filter", recipient: "devTwo", filter: "sent" });
+    assert(article("devTwo").includes("Aucun SMS ne correspond"));
+    click("cards", { action: "history-filter", recipient: "devOne", filter: "all" });
+    assert.equal(count(article("devOne"), /<li>/g), 4);
+
+    // Presets depend on the selected recipient and only fill the form.
+    const select = p._ids.get("recipient");
+    select.value = "notify.line1";
+    for (const fn of select.listeners.change) fn({ target: select });
+    assert.equal(count(p._ids.get("quick").innerHTML, /data-quick=/g), 2);
+    assert(!p._ids.get("quick").innerHTML.includes(payload));
+    click("quick", { quick: "0" });
+    assert.equal(p._ids.get("message").value, "Hello");
+    assert.equal(p._message, "Hello");
+    assert.equal(p._ids.get("counter").textContent, "5 / 1000");
+    select.value = "notify.line2";
+    for (const fn of select.listeners.change) fn({ target: select });
+    assert(p._ids.get("quick").innerHTML.includes("Call me"));
+    assert(!p._ids.get("quick").innerHTML.includes("Hello"));
+    assert.equal(services.length, 0);
+    assert.equal(sentTests().length, 0);
+
+    // Test requires confirmation; cancel sends nothing.
+    click("cards", { action: "test", recipient: "devOne" });
+    assert(article("devOne").includes('data-action="test-confirm"'));
+    assert(!article("devOne").includes(payload), "confirmation escapes the test message");
+    assert.equal(sentTests().length, 0);
+    click("cards", { action: "test-cancel", recipient: "devOne" });
+    assert(!article("devOne").includes('data-action="test-confirm"'));
+    await p._confirmTestSend("devOne");
+    assert.equal(sentTests().length, 0);
+
+    click("cards", { action: "test", recipient: "devOne" });
+    const pending = p._confirmTestSend("devOne");
+    await p._confirmTestSend("devOne");
+    await pending;
+    assert.equal(sentTests().length, 1);
+    assert.equal(sentTests()[0].config_entry_id, "entry-one");
+    assert.equal(sentTests()[0].confirmed, true);
+    assert.equal(sentTests()[0].message, "Configured " + payload);
+    assert(article("devOne").includes("SMS de test demandé."));
+
+    failTest = true;
+    click("cards", { action: "test", recipient: "devTwo" });
+    await p._confirmTestSend("devTwo");
+    assert(article("devTwo").includes("Demo failure"));
+
+    server[0].can_send_test = false;
+    await p._refreshData(true);
+    assert(/data-action="test" data-recipient="devOne" disabled/.test(article("devOne")));
+
+    // A line whose entities are all disabled is still shown.
+    server.push({ entry_id: "entry-three", device_ids: ["devThree"], entity_ids: [], device_name: "Sam",
+      can_send_test: true, test_message: "Test", quick_messages: [], status: "Idle", sms_today: 0, sms_log: [] });
+    await p._refreshData(true);
+    assert(article("devThree").includes("Sam"));
+    assert(article("devThree").includes('data-action="test"'));
+
+    p.hass = { ...h, language: "en" };
+    assert(cards().includes("Show more"));
+    assert(p._ids.get("summary").innerHTML.includes("SMS sent today"));
+    assert.equal(services.length, 0);
   }
   console.log("panel probes passed");
 })().catch((e) => { console.error(e); process.exit(1); });

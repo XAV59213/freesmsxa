@@ -38,6 +38,8 @@ DEFAULT_PANEL_ADMIN_ONLY = False
 CONF_PERSON_ENTITY = "person_entity"
 CONF_DISPLAY_NAME = "display_name"
 
+CONF_QUICK_MESSAGES = "quick_messages"
+
 JSMODULES = [
     {
         "name": "Envoyer un SMS",

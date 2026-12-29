@@ -11,6 +11,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - Nouveau panneau latéral **Free Mobile SMS** dans le menu de gauche : une carte par destinataire détecté automatiquement (état, SMS envoyés, SMS du jour, dernier envoi, entité notify, bouton Test SMS, mise à jour HACS, historique), plus un bloc « Envoyer un message ». Un SMS n'est envoyé que sur un clic explicite.
 - Nouvelles options par ligne : afficher le panneau (activé par défaut), titre du panneau, réservé aux administrateurs. Le panneau est enregistré sans doublon au rechargement et retiré au déchargement de la dernière ligne.
 - Chaque carte du panneau affiche un avatar rond et un nom : association facultative à une personne Home Assistant ou nom personnalisé dans les options de la ligne, avec initiales colorées en cas d'absence d'image.
+- Panneau : Test SMS disponible sur chaque carte même si le bouton est désactivé, avec confirmation avant l'envoi ; messages rapides enregistrés dans les options de chaque ligne ; historique extensible jusqu'à 50 entrées avec filtres ; résumé en haut du panneau (SMS du jour, échecs récents, lignes en erreur ou quota atteint).
 - Aucun changement de version ni de comportement existant dans cette entrée non publiée.
 
 ### EN
@@ -18,6 +19,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - New **Free Mobile SMS** sidebar panel: one card per automatically detected recipient (status, SMS sent, SMS today, last send, notify entity, Test SMS button, HACS update, history), plus a "Send a message" block. An SMS is only sent on an explicit click.
 - New per-line options: show the panel (enabled by default), panel title, administrators only. The panel is registered without duplicates on reload and removed when the last line is unloaded.
 - Each panel card shows a round avatar and a name: optionally link a Home Assistant person or set a custom name in the line's options, with colored initials when no image is available.
+- Panel: Test SMS available on every card even if the button is disabled, with confirmation before sending; quick messages saved in each line's options; history expandable to 50 entries with filters; summary at the top of the panel (SMS today, recent failures, lines in error or quota reached).
 - No version change and no change to existing behaviour in this unreleased entry.
 
 ## [6.12.14] - 2026-11-20

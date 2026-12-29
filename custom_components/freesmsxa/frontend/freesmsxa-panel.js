@@ -14,7 +14,8 @@
   const DOMAIN = "freesmsxa";
   const PANEL_TAG = "freesmsxa-panel";
   const MAX_LENGTH = 1000;
-  const HISTORY_LIMIT = 10;
+  const HISTORY_LIMIT = 4;
+  const HISTORY_MAX = 50;
 
   const escapeHtml = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -57,6 +58,24 @@
       ok: "SMS envoyé.",
       okAll: "SMS envoyé à tous les destinataires.",
       error: "Échec de l'envoi :",
+      historyFilteredEmpty: "Aucun SMS ne correspond à ce filtre.",
+      filterAll: "Tous",
+      filterSent: "Envoyés",
+      filterFailed: "Échecs",
+      filterHistory: "Filtrer l'historique",
+      more: "Voir plus",
+      less: "Voir moins",
+      summary: "Résumé",
+      summaryToday: "SMS envoyés aujourd'hui",
+      summaryFailed: "Échecs dans l'historique récent",
+      summaryErrors: "Lignes en erreur ou quota atteint",
+      quick: "Messages rapides",
+      quickEmpty: "Ajoute tes messages rapides dans les options de la ligne.",
+      confirm: "Confirmer l'envoi",
+      cancel: "Annuler",
+      confirmTest: "Envoyer ce SMS de test à",
+      testDenied: "Tu n'as pas l'autorisation d'envoyer un SMS de test à cette ligne.",
+      testLoading: "Chargement…",
       states: { Idle: "En attente", "Last sent": "Dernier envoi réussi", Quota: "Quota atteint", Error: "Erreur" },
       errors: {
         invalid_auth: "identifiants refusés (HTTP 403)",
@@ -106,6 +125,24 @@
       ok: "SMS sent.",
       okAll: "SMS sent to all recipients.",
       error: "Send failed:",
+      historyFilteredEmpty: "No SMS matches this filter.",
+      filterAll: "All",
+      filterSent: "Sent",
+      filterFailed: "Failed",
+      filterHistory: "Filter history",
+      more: "Show more",
+      less: "Show less",
+      summary: "Summary",
+      summaryToday: "SMS sent today",
+      summaryFailed: "Failures in recent history",
+      summaryErrors: "Lines with an error or quota reached",
+      quick: "Quick messages",
+      quickEmpty: "Add quick messages in the line's options.",
+      confirm: "Confirm sending",
+      cancel: "Cancel",
+      confirmTest: "Send this test SMS to",
+      testDenied: "You do not have permission to send a test SMS to this line.",
+      testLoading: "Loading…",
       states: { Idle: "Idle", "Last sent": "Last sent", Quota: "Quota reached", Error: "Error" },
       errors: {
         invalid_auth: "credentials rejected (HTTP 403)",
@@ -147,7 +184,8 @@
    * One recipient per device of the integration (each configured line is one device).
    * Falls back to status sensors exposing sms_log when the registry is not loaded.
    */
-  function discoverRecipients(hass) {
+  function discoverRecipients(hass, lines = []) {
+    const serverLines = Array.isArray(lines) ? lines : [];
     if (!hass) return [];
     const states = hass.states || {};
     const groups = new Map();
@@ -169,6 +207,15 @@
       }
     }
 
+    // Include configured lines even if all their entities are disabled.
+    for (const line of serverLines) {
+      const matched = [...groups.values()].some((g) => matchLine(g, line));
+      if (!matched) {
+        const key = (line.device_ids && line.device_ids[0]) || "entry:" + line.entry_id;
+        groups.set(key, { key, deviceId: (line.device_ids && line.device_ids[0]) || null, items: [], line });
+      }
+    }
+
     const recipients = [];
     for (const group of groups.values()) {
       const byDomain = (domain) => group.items.filter((i) => domainOf(i.entityId) === domain).map((i) => i.entityId);
@@ -178,7 +225,8 @@
       const status = (withLog && withLog.entityId) || byKey("sms_status") || null;
       const notify = byDomain("notify")[0] || null;
       const button = byDomain("button")[0] || null;
-      if (!status && !notify && !button) continue;
+      const line = group.line || serverLines.find((l) => matchLine(group, l)) || null;
+      if (!status && !notify && !button && !line) continue;
       const statusState = status ? states[status] : undefined;
       const attrs = (statusState && statusState.attributes) || {};
       const text = (value) => (typeof value === "string" ? value.trim() : "");
@@ -201,6 +249,7 @@
         (personAvailable && text(personAttrs.friendly_name)) ||
         (typeof attrs.alias === "string" && attrs.alias.trim()) ||
         deviceName(hass, group.deviceId) ||
+        (line && line.device_name) ||
         (notify && friendlyName(hass, notify)) ||
         (status && friendlyName(hass, status)) ||
         group.key;
@@ -214,10 +263,61 @@
         today: byKey("sms_today") || null,
         notify,
         button,
+        line,
       });
     }
     recipients.sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
     return recipients;
+  }
+
+  function matchLine(group, line) {
+    if (group.deviceId && Array.isArray(line.device_ids) && line.device_ids.includes(group.deviceId)) return true;
+    return Array.isArray(line.entity_ids) && group.items.some((i) => line.entity_ids.includes(i.entityId));
+  }
+
+  function recipientData(hass, recipient) {
+    const state = recipient.status ? (hass.states || {})[recipient.status] : undefined;
+    const attrs = (state && state.attributes) || {};
+    const line = recipient.line || {};
+    if (Array.isArray(attrs.sms_log)) return attrs;
+    if (recipient.line) {
+      return {
+        sms_count: line.sms_count,
+        sms_today: line.sms_today,
+        last_sent: line.last_sent,
+        sms_log: Array.isArray(line.sms_log) ? line.sms_log : [],
+      };
+    }
+    return attrs;
+  }
+
+  function recipientLog(hass, recipient) {
+    const log = recipientData(hass, recipient).sms_log;
+    return Array.isArray(log) ? log.filter((item) => item && typeof item === "object").slice(0, HISTORY_MAX) : [];
+  }
+
+  function numberOf(value) {
+    const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+    return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : 0;
+  }
+
+  function todayCount(hass, recipient) {
+    const state = recipient.today ? (hass.states || {})[recipient.today] : undefined;
+    if (state && !["unavailable", "unknown"].includes(state.state)) return numberOf(state.state);
+    return numberOf(recipientData(hass, recipient).sms_today);
+  }
+
+  function summarize(hass, recipients) {
+    let today = 0, failed = 0, errors = 0;
+    for (const r of recipients) {
+      today += todayCount(hass, r);
+      failed += recipientLog(hass, r).filter((item) => item.status === "failed").length;
+      const state = r.status ? (hass.states || {})[r.status] : undefined;
+      let value = state && state.state;
+      if ((!state || state.state === "unavailable") && r.line && r.line.status) value = r.line.status;
+      if (value === "Error" || value === "Quota" || value === "unavailable") errors += 1;
+    }
+    return { today, failed, errors };
   }
 
   function imageUrl(hass, value) {
@@ -302,13 +402,54 @@
       this._feedbackKind = "";
       this._signature = "";
       this._brokenImages = new Set();
+      this._lines = [];
+      this._fetchKey = null;
+      this._fetchSeq = 0;
+      this._history = new Map();
+      this._confirmTest = null;
+      this._testing = new Set();
+      this._testResults = new Map();
       this.attachShadow({ mode: "open" });
     }
 
     set hass(hass) {
       this._hass = hass;
       if (!this._built) this._build();
+      this._refreshData();
       this._render();
+    }
+
+    connectedCallback() {
+      if (this._hass) this._refreshData(true);
+    }
+
+    _refreshData(force = false) {
+      const hass = this._hass;
+      if (!hass || typeof hass.callWS !== "function") return Promise.resolve();
+      const ids = integrationEntries(hass).map(([id]) => id).sort();
+      // Unrelated Home Assistant updates do not need another request.
+      const previous = this._fetchKey;
+      const states = hass.states || {};
+      const user = hass.user ? hass.user.id + ":" + Boolean(hass.user.is_admin) : "";
+      const changed = !previous || previous.entities !== hass.entities || previous.user !== user
+        || previous.panels !== hass.panels
+        || previous.ids.length !== ids.length
+        || ids.some((id, i) => previous.ids[i] !== id || previous.states[i] !== states[id]);
+      if (!force && !changed) return Promise.resolve();
+      this._fetchKey = { entities: hass.entities, panels: hass.panels, ids, states: ids.map((id) => states[id]), user };
+      const seq = ++this._fetchSeq;
+      return Promise.resolve()
+        .then(() => hass.callWS({ type: "freesmsxa/panel_data" }))
+        .then((result) => {
+          if (seq !== this._fetchSeq) return;
+          this._lines = result && Array.isArray(result.lines) ? result.lines : [];
+          this._render(true);
+        })
+        .catch(() => {
+          if (seq !== this._fetchSeq) return;
+          this._lines = [];
+          this._render(true);
+        });
     }
 
     get hass() {
@@ -412,6 +553,34 @@
           .feedback { font-size: 13px; min-height: 1.2em; margin-top: 8px; }
           .feedback.err { color: var(--error-color, #db4437); }
           .feedback.ok { color: var(--success-color, #43a047); }
+          .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+          .tile { padding: 12px 16px; }
+          .tile-value { display: block; font-size: 26px; font-weight: 500; line-height: 1.2; }
+          .tile-label { display: block; font-size: 13px; color: var(--secondary-text-color, var(--primary-text-color, #555)); }
+          .tile.alert .tile-value { color: var(--error-color, #db4437); }
+          .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+          .chip {
+            border: 1px solid var(--divider-color, #ccc); border-radius: 16px;
+            background: var(--secondary-background-color, #f0f0f0);
+            color: var(--primary-text-color, #212121);
+            padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer;
+            max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+          }
+          .chip[aria-pressed="true"], .chip.quick-chip { font-weight: 500; }
+          .chip[aria-pressed="true"] { background: var(--primary-color, #03a9f4); border-color: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+          .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+          .chip.quick-chip { font-size: 13px; padding: 6px 12px; }
+          .history-toggle { margin-top: 8px; }
+          .history ul.expanded { max-height: none; overflow: visible; }
+          .confirm {
+            margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+            background: var(--secondary-background-color, #f0f0f0);
+            border: 1px solid var(--divider-color, #ccc); overflow-wrap: anywhere;
+          }
+          .confirm p { margin: 0 0 6px; }
+          .confirm blockquote { margin: 0 0 10px; white-space: pre-wrap; }
+          .confirm .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+          @media (max-width: 600px) { .summary { gap: 6px; } .tile { padding: 8px; } .tile-value { font-size: 20px; } .tile-label { font-size: 11px; } }
           .empty { opacity: .8; }
           @media (max-width: 600px) { main { padding: 10px; } .grid { grid-template-columns: 1fr; } }
         </style>
@@ -420,12 +589,17 @@
           <span id="title"></span>
         </header>
         <main>
+          <section class="summary" id="summary"></section>
           <h2 id="recipients-title"></h2>
           <div class="grid" id="cards"></div>
           <section class="card send" id="send-section">
             <h3 id="send-title"></h3>
             <label id="recipient-label" for="recipient"></label>
             <select id="recipient"></select>
+            <div id="quick-section">
+              <label id="quick-label"></label>
+              <div class="chips" id="quick"></div>
+            </div>
             <label id="message-label" for="message"></label>
             <textarea id="message"></textarea>
             <div class="row">
@@ -438,6 +612,10 @@
       `;
       const $ = (id) => this.shadowRoot.getElementById(id);
       this._els = {
+        summary: $("summary"),
+        quickSection: $("quick-section"),
+        quickLabel: $("quick-label"),
+        quick: $("quick"),
         menu: $("menu"),
         title: $("title"),
         recipientsTitle: $("recipients-title"),
@@ -457,6 +635,22 @@
       );
       this._els.recipient.addEventListener("change", (ev) => {
         this._recipient = ev.target.value;
+        this._renderQuick();
+      });
+      // A quick message only fills the text field; sending still requires Envoyer.
+      this._els.quick.addEventListener("click", (ev) => {
+        const target = ev.target.closest("[data-quick]");
+        if (!target || this._sending) return;
+        const presets = this._quickMessages();
+        const index = Number(target.dataset.quick);
+        if (!Number.isInteger(index) || index < 0 || index >= presets.length) return;
+        this._message = presets[index];
+        this._els.message.value = this._message;
+        this._feedback = "";
+        this._feedbackKind = "";
+        this._updateCounter();
+        this._showFeedback();
+        if (typeof this._els.message.focus === "function") this._els.message.focus();
       });
       this._els.message.setAttribute("maxlength", String(MAX_LENGTH));
       this._els.message.addEventListener("input", (ev) => {
@@ -477,7 +671,31 @@
         const target = ev.target.closest("[data-action]");
         if (!target) return;
         const action = target.dataset.action;
-        if (action === "test") this._pressTest(target.dataset.entity);
+        const recipientKey = target.dataset.recipient;
+        if (target.disabled) return;
+        if (action === "test") this._requestTest(recipientKey);
+        if (action === "test-cancel") {
+          this._confirmTest = null;
+          this._render(true);
+          this._focusAction("test", recipientKey);
+        }
+        if (action === "test-confirm") this._confirmTestSend(recipientKey);
+        if (action === "history-toggle") {
+          const view = this._historyView(recipientKey);
+          view.expanded = !view.expanded;
+          this._render(true);
+          this._focusAction("history-toggle", recipientKey);
+        }
+        if (action === "history-filter") {
+          const view = this._historyView(recipientKey);
+          const filter = target.dataset.filter;
+          if (["all", "sent", "failed"].includes(filter)) {
+            view.filter = filter;
+            view.expanded = false;
+            this._render(true);
+            this._focusAction("history-filter", recipientKey, filter);
+          }
+        }
         if (action === "more-info") this._moreInfo(target.dataset.entity);
       });
     }
@@ -506,10 +724,26 @@
       return "";
     }
 
+    _historyView(key) {
+      if (!this._history.has(key)) this._history.set(key, { expanded: false, filter: "all" });
+      return this._history.get(key);
+    }
+
+    _focusAction(action, key, filter) {
+      if (!this.shadowRoot || typeof this.shadowRoot.querySelectorAll !== "function") return;
+      for (const el of this.shadowRoot.querySelectorAll("[data-action]")) {
+        if (el.dataset.action === action && el.dataset.recipient === key
+          && (filter === undefined || el.dataset.filter === filter)) {
+          el.focus();
+          return;
+        }
+      }
+    }
+
     _cardHtml(recipient, updateEntity, labels) {
       const states = this._hass.states || {};
       const statusState = recipient.status ? states[recipient.status] : undefined;
-      const attrs = (statusState && statusState.attributes) || {};
+      const attrs = recipientData(this._hass, recipient);
       const countState = recipient.count ? states[recipient.count] : undefined;
       const count =
         countState && !["unavailable", "unknown"].includes(countState.state)
@@ -542,22 +776,52 @@
         rows.push(`<dt>${escapeHtml(labels.update)}</dt><dd>${link(updateEntity, text)}</dd>`);
       }
 
-      const log = Array.isArray(attrs.sms_log) ? attrs.sms_log.slice(0, HISTORY_LIMIT) : [];
-      const history = log.length
-        ? `<ul>${log
+      const allLog = recipientLog(this._hass, recipient);
+      const view = this._historyView(recipient.key);
+      const filtered = allLog.filter((item) => view.filter === "all" || item.status === view.filter);
+      const log = view.expanded ? filtered : filtered.slice(0, HISTORY_LIMIT);
+      const key = escapeHtml(recipient.key);
+      const filters = [["all", labels.filterAll], ["sent", labels.filterSent], ["failed", labels.filterFailed]]
+        .map(([value, text]) => `<button class="chip" type="button" data-action="history-filter" data-recipient="${key}" data-filter="${value}" aria-pressed="${view.filter === value}">${escapeHtml(text)}</button>`)
+        .join("");
+      const list = log.length
+        ? `<ul class="${view.expanded ? "expanded" : ""}">${log
             .map((item) => {
-              const ok = item && item.status === "sent";
+              const ok = item.status === "sent";
               const detail = ok
                 ? `${labels.sent}${item.length !== undefined ? " · " + item.length + " " + labels.chars : ""}`
-                : `${labels.failed}${item && item.error ? " · " + (labels.errors[item.error] || item.error) : ""}`;
-              return `<li><span>${escapeHtml(formatTime(this._hass, item && item.time))}</span><span>${escapeHtml(detail)}</span></li>`;
+                : `${labels.failed}${item.error ? " · " + (labels.errors[item.error] || item.error) : ""}`;
+              return `<li><span>${escapeHtml(formatTime(this._hass, item.time))}</span><span>${escapeHtml(detail)}</span></li>`;
             })
             .join("")}</ul>`
-        : `<div class="empty">${escapeHtml(labels.historyEmpty)}</div>`;
-
-      const testButton = recipient.button
-        ? `<button class="btn secondary" type="button" data-action="test" data-entity="${escapeHtml(recipient.button)}">${escapeHtml(labels.test)}</button>`
+        : `<div class="empty">${escapeHtml(allLog.length ? labels.historyFilteredEmpty : labels.historyEmpty)}</div>`;
+      const toggle = filtered.length > HISTORY_LIMIT
+        ? `<div class="history-toggle"><button class="link" type="button" data-action="history-toggle" data-recipient="${key}" aria-expanded="${view.expanded}">${escapeHtml(view.expanded ? labels.less : labels.more)}</button></div>`
         : "";
+      const history = `<div class="filters" role="group" aria-label="${escapeHtml(labels.filterHistory)}">${filters}</div>${list}${toggle}`;
+
+      const line = recipient.line;
+      const busy = line && this._testing.has(line.entry_id);
+      const confirming = line && this._confirmTest && this._confirmTest.entryId === line.entry_id;
+      let testButton;
+      if (confirming) {
+        testButton = `<div class="confirm" role="group" aria-label="${escapeHtml(labels.test)}">
+          <p>${escapeHtml(labels.confirmTest)} <strong>${escapeHtml(recipient.name)}</strong> ?</p>
+          <blockquote>${escapeHtml(this._confirmTest.message)}</blockquote>
+          <div class="buttons">
+            <button class="btn secondary" type="button" data-action="test-cancel" data-recipient="${key}" ${busy ? "disabled" : ""}>${escapeHtml(labels.cancel)}</button>
+            <button class="btn" type="button" data-action="test-confirm" data-recipient="${key}" ${busy ? "disabled" : ""}>${escapeHtml(busy ? labels.sending : labels.confirm)}</button>
+          </div>
+        </div>`;
+      } else {
+        const allowed = Boolean(line && line.can_send_test);
+        const title = !line ? labels.testLoading : !allowed ? labels.testDenied : "";
+        testButton = `<div class="actions"><button class="btn secondary" type="button" data-action="test" data-recipient="${key}" ${allowed && !busy ? "" : "disabled"} title="${escapeHtml(title)}">${escapeHtml(busy ? labels.sending : labels.test)}</button></div>`;
+      }
+      const testResult = line && this._testResults.get(line.entry_id);
+      if (testResult) {
+        testButton += `<div class="feedback ${escapeHtml(testResult.kind)}" role="status">${escapeHtml(testResult.text)}</div>`;
+      }
 
       const picture = recipient.picture && !this._brokenImages.has(recipient.picture)
         ? `<img src="${escapeHtml(recipient.picture)}" alt="" data-avatar="${escapeHtml(recipient.picture)}">`
@@ -568,7 +832,7 @@
           <div class="big">${escapeHtml(count)} <small>${escapeHtml(labels.count)}</small></div>
           <dl>${rows.join("")}</dl>
           <div class="history"><h4>${escapeHtml(labels.history)}</h4>${history}</div>
-          ${testButton ? `<div class="actions">${testButton}</div>` : ""}
+          ${testButton}
         </article>
       `;
     }
@@ -576,7 +840,7 @@
     _render(force = false) {
       if (!this._built || !this._hass) return;
       const labels = this._labels();
-      const recipients = discoverRecipients(this._hass);
+      const recipients = discoverRecipients(this._hass, this._lines);
       const updateEntity = findUpdateEntity(this._hass);
       const signature = JSON.stringify([
         this._hass.language,
@@ -586,6 +850,7 @@
         recipients.map((r) => [r.status, r.count, r.today, r.notify, r.button].map((id) => (id ? this._hass.states[id] : null))),
         updateEntity ? this._hass.states[updateEntity] : null,
         this._sending,
+        this._lines,
       ]);
       if (!force && signature === this._signature) return;
       this._signature = signature;
@@ -595,6 +860,18 @@
       this._els.menu.style.display = this._narrow ? "" : "none";
       this._els.menu.setAttribute("aria-label", labels.menu);
       this._els.recipientsTitle.textContent = labels.recipients;
+      const summary = summarize(this._hass, recipients);
+      const tile = (value, label, alert) =>
+        `<div class="card tile ${alert && value > 0 ? "alert" : ""}"><span class="tile-value">${escapeHtml(value)}</span><span class="tile-label">${escapeHtml(label)}</span></div>`;
+      this._els.summary.setAttribute("aria-label", labels.summary);
+      this._els.summary.innerHTML =
+        tile(summary.today, labels.summaryToday, false) +
+        tile(summary.failed, labels.summaryFailed, true) +
+        tile(summary.errors, labels.summaryErrors, true);
+
+      if (this._confirmTest && !recipients.some((r) => r.line && r.line.entry_id === this._confirmTest.entryId)) {
+        this._confirmTest = null;
+      }
 
       this._els.cards.innerHTML = recipients.length
         ? recipients.map((r) => this._cardHtml(r, updateEntity, labels)).join("")
@@ -619,6 +896,7 @@
         this._recipient = selectable.length > 1 ? "__all__" : valid[0] || "";
       }
       this._els.recipient.value = this._recipient;
+      this._renderQuick();
       this._updateCounter();
       this._showFeedback();
     }
@@ -632,18 +910,69 @@
       this._els.feedback.className = `feedback ${this._feedbackKind}`;
     }
 
-    async _pressTest(entityId) {
-      if (!entityId || !this._hass || !this._hass.callService) return;
-      const labels = this._labels();
-      try {
-        await this._hass.callService("button", "press", { entity_id: entityId });
-        this._feedback = labels.testSent;
-        this._feedbackKind = "ok";
-      } catch (err) {
-        this._feedback = `${labels.error} ${(err && err.message) || err}`;
-        this._feedbackKind = "err";
+    _quickMessages() {
+      if (!this._hass) return [];
+      const recipients = discoverRecipients(this._hass, this._lines).filter((r) => r.notify);
+      const selected = this._recipient === "__all__"
+        ? recipients
+        : recipients.filter((r) => r.notify === this._recipient);
+      const result = [];
+      for (const r of selected) {
+        const presets = r.line && Array.isArray(r.line.quick_messages) ? r.line.quick_messages : [];
+        for (const preset of presets) {
+          if (typeof preset === "string" && preset.trim() && !result.includes(preset)) result.push(preset);
+        }
       }
-      this._showFeedback();
+      return result;
+    }
+
+    _renderQuick() {
+      const labels = this._labels();
+      const presets = this._quickMessages();
+      this._els.quickLabel.textContent = labels.quick;
+      const html = presets.length
+        ? presets.map((text, i) => `<button class="chip quick-chip" type="button" data-quick="${i}" title="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join("")
+        : `<span class="counter">${escapeHtml(labels.quickEmpty)}</span>`;
+      if (this._els.quick.innerHTML !== html) this._els.quick.innerHTML = html;
+    }
+
+    _requestTest(key) {
+      const recipient = discoverRecipients(this._hass, this._lines).find((r) => r.key === key);
+      const line = recipient && recipient.line;
+      if (!line || !line.can_send_test || this._testing.has(line.entry_id)) return;
+      this._testResults.delete(line.entry_id);
+      this._confirmTest = { entryId: line.entry_id, message: String(line.test_message ?? "") };
+      this._render(true);
+      this._focusAction("test-cancel", key);
+    }
+
+    async _confirmTestSend(key) {
+      const pending = this._confirmTest;
+      const recipient = discoverRecipients(this._hass, this._lines).find((r) => r.key === key);
+      const line = recipient && recipient.line;
+      if (!pending || !line || pending.entryId !== line.entry_id || !line.can_send_test) return;
+      if (this._testing.has(line.entry_id) || typeof this._hass.callWS !== "function") return;
+      const labels = this._labels();
+      this._testing.add(line.entry_id);
+      this._render(true);
+      try {
+        await this._hass.callWS({
+          type: "freesmsxa/send_test",
+          config_entry_id: line.entry_id,
+          confirmed: true,
+          message: pending.message,
+        });
+        this._testResults.set(line.entry_id, { kind: "ok", text: labels.testSent });
+      } catch (err) {
+        this._testResults.set(line.entry_id, {
+          kind: "err", text: labels.error + " " + ((err && err.message) || err),
+        });
+      } finally {
+        this._testing.delete(line.entry_id);
+        if (this._confirmTest === pending) this._confirmTest = null;
+        this._render(true);
+        this._refreshData(true);
+      }
     }
 
     async _send() {
@@ -656,7 +985,7 @@
         this._showFeedback();
         return;
       }
-      const selectable = discoverRecipients(this._hass).filter((r) => r.notify).map((r) => r.notify);
+      const selectable = discoverRecipients(this._hass, this._lines).filter((r) => r.notify).map((r) => r.notify);
       const targets = this._recipient === "__all__" ? selectable : selectable.filter((id) => id === this._recipient);
       if (!targets.length) {
         this._feedback = labels.noNotify;

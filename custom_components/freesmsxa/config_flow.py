@@ -19,6 +19,7 @@ from .const import (
     API_STATUS_OK,
     API_TIMEOUT,
     CONF_DEBUG,
+    CONF_QUICK_MESSAGES,
     CONF_DISPLAY_NAME,
     CONF_PANEL_ADMIN_ONLY,
     CONF_PANEL_ENABLED,
@@ -248,6 +249,18 @@ class FreeSMSOptionsFlowHandler(config_entries.OptionsFlowWithReload):
                 form = await self.async_step_init()
                 form["errors"] = {CONF_PERSON_ENTITY: "invalid_person"}
                 return form
+            from .panel_api import parse_quick_messages
+
+            try:
+                quick = parse_quick_messages(user_input.get(CONF_QUICK_MESSAGES), strict=True)
+            except ValueError:
+                form = await self.async_step_init()
+                form["errors"] = {CONF_QUICK_MESSAGES: "invalid_quick_messages"}
+                return form
+            if quick:
+                data[CONF_QUICK_MESSAGES] = '\n'.join(quick)
+            else:
+                data.pop(CONF_QUICK_MESSAGES, None)
             return self.async_create_entry(title="", data=data)
 
         return self.async_show_form(
@@ -300,6 +313,16 @@ class FreeSMSOptionsFlowHandler(config_entries.OptionsFlowWithReload):
                             )
                         },
                     ): selector.TextSelector(),
+                    Optional(
+                        CONF_QUICK_MESSAGES,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_QUICK_MESSAGES, ""
+                            )
+                        },
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(multiline=True)
+                    ),
                     Optional(
                         CONF_PANEL_ADMIN_ONLY,
                         description={

@@ -124,6 +124,11 @@ class FreeSMSSensor(RestoreEntity, SensorEntity):
         return self._quota_status
 
     @property
+    def panel_last_sent(self) -> str | None:
+        """Last successful send, including while the status view is unavailable."""
+        return self._last_sent
+
+    @property
     def sms_log(self) -> list[dict[str, Any]]:
         return [dict(item) for item in self._sms_log]
 
