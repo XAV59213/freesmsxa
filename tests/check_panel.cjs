@@ -74,8 +74,9 @@ assert(cards.includes("quota atteint (HTTP 402)"), "failed history error shown")
 assert.equal(calls.length, 0, "rendering never sends");
 
 // Select lists recipients + all
-const select = panel._ids.get("recipient").innerHTML;
+const select = panel._ids.get("recipient-list").innerHTML;
 assert(select.includes("__all__") && select.includes("notify.line1") && select.includes("notify.line2"));
+assert(!select.includes(payload) && select.includes("&lt;img"), "picker escapes names");
 
 (async () => {
   // Empty message: no send
@@ -128,7 +129,8 @@ assert(select.includes("__all__") && select.includes("notify.line1") && select.i
     let html = render();
     assert(html.includes('<span class="profile-name">Alex</span>'));
     assert(html.includes('<img src="/local/alex.svg"'));
-    assert(p._ids.get("recipient").innerHTML.includes(">Alex<"));
+    assert(p._ids.get("recipient-current").innerHTML.includes(">Alex<"));
+    assert(p._ids.get("recipient-current").innerHTML.includes('<img src="/local/alex.svg"'));
 
     // The linked person's updates are reflected immediately.
     h.states = { ...h.states, "person.alex": { state: "home", attributes: { friendly_name: "Camille Martin", entity_picture: "/local/camille.svg" } } };
@@ -146,6 +148,10 @@ assert(select.includes("__all__") && select.includes("notify.line1") && select.i
     html = cardsEl.innerHTML;
     assert(!html.includes("<img"));
     assert(html.includes(">CM<"));
+    for (const id of ["recipient-current", "recipient-list"]) {
+      assert(!p._ids.get(id).innerHTML.includes("<img"), "picker drops broken image");
+      assert(p._ids.get(id).innerHTML.includes(">CM<"), "picker shows initials");
+    }
 
     // Custom name wins while retaining the linked person's picture.
     h.states = {
@@ -273,17 +279,21 @@ assert(select.includes("__all__") && select.includes("notify.line1") && select.i
     assert.equal(count(article("devOne"), /<li>/g), 4);
 
     // Presets depend on the selected recipient and only fill the form.
-    const select = p._ids.get("recipient");
-    select.value = "notify.line1";
-    for (const fn of select.listeners.change) fn({ target: select });
+    const choose = (value) => {
+      const index = p._pickerOptions.findIndex((o) => o.value === value);
+      assert(index >= 0);
+      p._ids.get("recipient").click();
+      click("recipient-list", { optionIndex: String(index) });
+      assert.equal(p._recipient, value);
+    };
+    choose("notify.line1");
     assert.equal(count(p._ids.get("quick").innerHTML, /data-quick=/g), 2);
     assert(!p._ids.get("quick").innerHTML.includes(payload));
     click("quick", { quick: "0" });
     assert.equal(p._ids.get("message").value, "Hello");
     assert.equal(p._message, "Hello");
     assert.equal(p._ids.get("counter").textContent, "5 / 1000");
-    select.value = "notify.line2";
-    for (const fn of select.listeners.change) fn({ target: select });
+    choose("notify.line2");
     assert(p._ids.get("quick").innerHTML.includes("Call me"));
     assert(!p._ids.get("quick").innerHTML.includes("Hello"));
     assert.equal(services.length, 0);
@@ -329,6 +339,163 @@ assert(select.includes("__all__") && select.includes("notify.line1") && select.i
     assert(cards().includes("Show more"));
     assert(p._ids.get("summary").innerHTML.includes("SMS sent today"));
     assert.equal(services.length, 0);
+  }
+
+  // Accessible recipient picker with avatars.
+  {
+    const one = line(1, "devOne", "Ligne 1", 1);
+    const two = line(2, "devTwo", "Camille", 1);
+    const three = line(3, "devThree", "Sam", 1);
+    one.states["sensor.line1_status"].attributes.person_entity = "person.alex";
+    two.states["sensor.line2_status"].attributes.person_entity = "person.camille";
+    const services = [];
+    const h = {
+      language: "fr",
+      entities: { ...one.entities, ...two.entities, ...three.entities },
+      states: {
+        ...one.states, ...two.states, ...three.states,
+        "person.alex": { state: "home", attributes: { friendly_name: "Alex", entity_picture: "/local/alex.svg" } },
+        "person.camille": { state: "home", attributes: { friendly_name: "Camille", entity_picture: "/local/broken.svg" } },
+      },
+      devices: {},
+      callService: async (...args) => { services.push(args); },
+    };
+    const p = new Panel();
+    p.ownerDocument = {
+      handlers: {},
+      addEventListener(type, fn) { (this.handlers[type] ||= new Set()).add(fn); },
+      removeEventListener(type, fn) { if (this.handlers[type]) this.handlers[type].delete(fn); },
+    };
+    p.hass = h;
+    const el = (id) => p._ids.get(id);
+    const button = el("recipient"), list = el("recipient-list"), current = el("recipient-current");
+    let focused = null;
+    button.focus = () => { focused = "button"; };
+    list.focus = () => { focused = "list"; };
+    const key = (k) => {
+      let prevented = false;
+      for (const fn of el("recipient-picker").listeners.keydown || []) {
+        fn({ key: k, preventDefault() { prevented = true; }, stopPropagation() {} });
+      }
+      return prevented;
+    };
+    const outside = (type, target = {}) => {
+      for (const fn of [...(p.ownerDocument.handlers[type] || [])]) fn({ composedPath: () => [target] });
+    };
+    const options = () => list.innerHTML.split('<div class="picker-option"').slice(1);
+
+    assert(!p.shadowRoot.innerHTML.includes("<select"), "native recipient select removed");
+    assert(p.shadowRoot.innerHTML.includes('<button class="picker-button" type="button" id="recipient"'));
+    assert(p.shadowRoot.innerHTML.includes('role="listbox"'));
+    assert(/id="recipient" aria-haspopup="listbox" aria-expanded="false"/.test(p.shadowRoot.innerHTML));
+    assert(/id="recipient-list" role="listbox" aria-labelledby="recipient-label" tabindex="-1" hidden/.test(p.shadowRoot.innerHTML));
+    assert(current.innerHTML.includes("avatar-group") && current.innerHTML.includes(">Tous les destinataires<"));
+    assert.deepEqual([...p._pickerOptions].map((o) => o.name), ["Tous les destinataires", "Alex", "Camille", "Sam"]);
+    assert.equal(options().length, 4);
+    assert(options().every((o) => o.includes('role="option"')));
+    assert(options()[0].includes('aria-selected="true"') && options()[0].includes("avatar-group"));
+    assert(options()[1].includes('<img src="/local/alex.svg"'));
+    assert(options()[1].indexOf('class="avatar') < options()[1].indexOf(">Alex<"), "avatar before name");
+    assert(cardsOf(p).includes(p._avatarHtml(p._pickerOptions[1].recipient)), "same avatar as cards");
+    assert(options()[3].includes(">S<") && !options()[3].includes("<img"), "initials without picture");
+
+    let removed = false;
+    const broken = { tagName: "IMG", dataset: { avatar: "/local/broken.svg" }, remove() { removed = true; } };
+    for (const fn of el("recipient-picker").listeners.error || []) fn({ target: broken });
+    assert(removed);
+    p._render(true);
+    assert(!list.innerHTML.includes("/local/broken.svg"));
+    assert(options()[2].includes(">C<"), "broken picker image falls back to initials");
+
+    assert(key("ArrowDown"));
+    assert.equal(button.attrs["aria-expanded"], "true");
+    assert.equal(list.hidden, false);
+    assert.equal(focused, "list");
+    assert.equal(list.attrs["aria-activedescendant"], "recipient-option-0");
+    key("ArrowDown");
+    assert.equal(list.attrs["aria-activedescendant"], "recipient-option-1");
+    p._render(true);
+    assert.equal(p._pickerOpen, true, "updates keep the picker open");
+    assert.equal(list.attrs["aria-activedescendant"], "recipient-option-1");
+    outside("pointerdown", el("recipient-picker"));
+    assert.equal(p._pickerOpen, true, "inside click keeps it open");
+    key("Escape");
+    assert.equal(p._pickerOpen, false);
+    assert.equal(focused, "button");
+    assert.equal(p._recipient, "__all__", "Escape preserves selection");
+
+    button.click();
+    assert.equal(p._pickerOpen, true);
+    outside("click");
+    assert.equal(p._pickerOpen, false, "outside click closes");
+    assert.equal(p.ownerDocument.handlers.click.size, 0, "outside listeners removed");
+    button.click();
+    outside("pointerdown");
+    assert.equal(p._pickerOpen, false, "outside pointer press closes");
+
+    key("ArrowUp");
+    key("End");
+    assert.equal(list.attrs["aria-activedescendant"], "recipient-option-3");
+    key("Home");
+    key("ArrowDown");
+    key("ArrowDown");
+    key("ArrowUp");
+    key("Enter");
+    assert.equal(p._recipient, "notify.line1");
+    assert.equal(p._pickerOpen, false);
+    assert.equal(focused, "button");
+    assert(current.innerHTML.includes(">Alex<") && current.innerHTML.includes("/local/alex.svg"));
+    assert.equal(options()[1].includes('aria-selected="true"'), true);
+    assert.equal(options()[0].includes('aria-selected="false"'), true);
+
+    button.click();
+    assert.equal(list.attrs["aria-activedescendant"], "recipient-option-1");
+    key("End");
+    assert.equal(key("Tab"), false, "Tab continues normal navigation");
+    assert.equal(p._pickerOpen, false);
+    assert.equal(p._recipient, "notify.line1");
+    assert.equal(services.length, 0, "opening and selecting never send");
+
+    p._message = "Message test";
+    for (const fn of el("send").listeners.click) await fn({ target: el("send") });
+    assert.equal(JSON.stringify(services[0][2].entity_id), JSON.stringify(["notify.line1"]));
+
+    button.click();
+    const target = { dataset: { optionIndex: "0" }, closest() { return this; } };
+    for (const fn of list.listeners.click) fn({ target });
+    assert.equal(p._recipient, "__all__");
+    assert.equal(services.length, 1, "selecting all does not send");
+    p._message = "Message pour tous";
+    for (const fn of el("send").listeners.click) await fn({ target: el("send") });
+    assert.equal(JSON.stringify(services[1][2].entity_id), JSON.stringify(["notify.line1", "notify.line2", "notify.line3"]));
+
+    // A removed selection falls back to all remaining recipients.
+    p._openPicker();
+    key("End");
+    key(" ");
+    assert.equal(p._recipient, "notify.line3");
+    const threeIds = Object.keys(three.entities).filter((id) => id !== "sensor.other");
+    const entities = { ...h.entities };
+    const states = { ...h.states };
+    for (const id of threeIds) { delete entities[id]; delete states[id]; }
+    p._openPicker();
+    p.hass = { ...h, entities, states, language: "en" };
+    assert.equal(p._recipient, "__all__");
+    assert(current.innerHTML.includes(">All recipients<"));
+    p.disconnectedCallback();
+    assert.equal(p._pickerOpen, false);
+
+    const single = new Panel();
+    single.hass = { language: "fr", entities: three.entities, states: three.states, devices: {} };
+    assert.equal(single._pickerOptions.length, 1, "single recipient has no all option");
+    assert.equal(single._recipient, "notify.line3");
+    assert(single._ids.get("recipient-current").innerHTML.includes(">Sam<"));
+
+    p.hass = { language: "fr", entities: {}, states: {}, devices: {} };
+    assert.equal(button.disabled, true);
+    p._openPicker();
+    assert.equal(p._pickerOpen, false);
+    assert.equal(services.length, 2);
   }
   console.log("panel probes passed");
 })().catch((e) => { console.error(e); process.exit(1); });

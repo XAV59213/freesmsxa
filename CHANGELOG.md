@@ -4,6 +4,16 @@ All notable changes to the Free Mobile SMS XA Home Assistant integration will be
 
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
+## [6.13.1] - 2026-12-29
+
+### FR
+
+- Panneau : le choix du destinataire dans « Envoyer un message » affiche un avatar rond à gauche de chaque nom, avec la photo de la personne ou ses initiales, et une icône de groupe pour « Tous les destinataires ». La liste est accessible au clavier et aux lecteurs d'écran.
+
+### EN
+
+- Panel: the recipient picker in "Send a message" shows a round avatar to the left of each name, using the person's picture or initials, and a group icon for "All recipients". The list is accessible with the keyboard and screen readers.
+
 ## [6.13.0] - 2026-12-29
 
 ### FR
