@@ -396,6 +396,17 @@
       this._panel = null;
       this._built = false;
       this._recipient = "__all__";
+      this._pickerOpen = false;
+      this._pickerOptions = [];
+      this._pickerActive = 0;
+      this._pickerDoc = null;
+      this._onPickerOutside = (ev) => {
+        if (!this._pickerOpen || this._pickerContains(ev)) return;
+        this._closePicker(false);
+      };
+      this._onPickerReposition = (ev) => {
+        if (this._pickerOpen && !(ev && this._pickerContains(ev))) this._positionPicker();
+      };
       this._message = "";
       this._sending = false;
       this._feedback = "";
@@ -421,6 +432,10 @@
 
     connectedCallback() {
       if (this._hass) this._refreshData(true);
+    }
+
+    disconnectedCallback() {
+      this._closePicker(false);
     }
 
     _refreshData(force = false) {
@@ -542,12 +557,59 @@
           button:disabled { opacity: .55; cursor: default; }
           .send { margin-top: 20px; }
           label { display: block; font-size: 13px; opacity: .75; margin: 10px 0 4px; }
-          select, textarea {
+          textarea {
             width: 100%; border-radius: 10px; border: 1px solid var(--divider-color, #ccc);
             background: var(--input-fill-color, var(--secondary-background-color, #f5f5f5));
             color: var(--primary-text-color, #212121); padding: 10px; font: inherit;
           }
           textarea { min-height: 90px; resize: vertical; }
+          .picker { position: relative; z-index: 1; }
+          .picker-button {
+            width: 100%; min-height: 50px; display: flex; align-items: center; gap: 10px;
+            border-radius: 10px; border: 1px solid var(--divider-color, #ccc);
+            background: var(--input-fill-color, var(--secondary-background-color, #f5f5f5));
+            color: var(--primary-text-color, #212121);
+            padding: 6px 12px 6px 8px; font: inherit; text-align: left; cursor: pointer;
+          }
+          .picker-button:focus-visible, .picker-button[aria-expanded="true"] {
+            outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px;
+          }
+          .picker-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+          .picker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .picker .avatar { flex: 0 0 36px; width: 36px; height: 36px; font-size: 13px; }
+          .avatar-group {
+            background: var(--card-background-color, #fff);
+            color: var(--primary-text-color, #212121);
+          }
+          .avatar-group svg { width: 22px; height: 22px; fill: currentColor; }
+          .picker-chevron { flex: 0 0 auto; width: 20px; height: 20px; fill: currentColor; opacity: .7; transition: transform .15s; }
+          .picker-button[aria-expanded="true"] .picker-chevron { transform: rotate(180deg); }
+          .picker-list {
+            position: absolute; top: calc(100% + 4px); left: 0;
+            width: min(100%, 480px); max-height: 320px; overflow-y: auto;
+            padding: 4px; border-radius: 12px;
+            border: 1px solid var(--divider-color, #ccc);
+            background: var(--card-background-color, #fff);
+            color: var(--primary-text-color, #212121);
+            box-shadow: 0 6px 20px rgba(0,0,0,.25);
+            outline: none; overscroll-behavior: contain;
+          }
+          .picker-list[hidden] { display: none; }
+          .picker-list.up { top: auto; bottom: calc(100% + 4px); }
+          .picker-option {
+            display: flex; align-items: center; gap: 10px; min-height: 48px;
+            padding: 6px 10px 6px 6px; border-radius: 8px; cursor: pointer;
+            border: 1px solid transparent;
+          }
+          .picker-option[aria-selected="true"] {
+            background: var(--secondary-background-color, #eeeeee); font-weight: 500;
+          }
+          .picker-option.active { border-color: var(--primary-color, #03a9f4); }
+          @media (hover: hover) {
+            .picker-option:hover { background: var(--secondary-background-color, #eeeeee); }
+          }
+          .picker-check { margin-left: auto; flex: 0 0 18px; text-align: center; font-weight: 600; visibility: hidden; }
+          .picker-option[aria-selected="true"] .picker-check { visibility: visible; }
           .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
           .counter { font-size: 12px; opacity: .7; }
           .feedback { font-size: 13px; min-height: 1.2em; margin-top: 8px; }
@@ -595,7 +657,13 @@
           <section class="card send" id="send-section">
             <h3 id="send-title"></h3>
             <label id="recipient-label" for="recipient"></label>
-            <select id="recipient"></select>
+            <div class="picker" id="recipient-picker">
+              <button class="picker-button" type="button" id="recipient" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipient-list" aria-labelledby="recipient-label recipient-current">
+                <span class="picker-value" id="recipient-current"></span>
+                <svg class="picker-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 10l5 5 5-5z"/></svg>
+              </button>
+              <div class="picker-list" id="recipient-list" role="listbox" aria-labelledby="recipient-label" tabindex="-1" hidden></div>
+            </div>
             <div id="quick-section">
               <label id="quick-label"></label>
               <div class="chips" id="quick"></div>
@@ -624,6 +692,9 @@
         sendTitle: $("send-title"),
         recipientLabel: $("recipient-label"),
         recipient: $("recipient"),
+        recipientPicker: $("recipient-picker"),
+        recipientCurrent: $("recipient-current"),
+        recipientList: $("recipient-list"),
         messageLabel: $("message-label"),
         message: $("message"),
         counter: $("counter"),
@@ -633,10 +704,16 @@
       this._els.menu.addEventListener("click", () =>
         this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }))
       );
-      this._els.recipient.addEventListener("change", (ev) => {
-        this._recipient = ev.target.value;
-        this._renderQuick();
+      this._els.recipient.addEventListener("click", () => {
+        if (this._pickerOpen) this._closePicker(true);
+        else this._openPicker();
       });
+      this._els.recipientList.addEventListener("click", (ev) => {
+        const option = ev.target.closest('[role="option"]');
+        if (!option) return;
+        this._chooseRecipient(Number(option.dataset.optionIndex));
+      });
+      this._els.recipientPicker.addEventListener("keydown", (ev) => this._pickerKeydown(ev));
       // A quick message only fills the text field; sending still requires Envoyer.
       this._els.quick.addEventListener("click", (ev) => {
         const target = ev.target.closest("[data-quick]");
@@ -658,13 +735,8 @@
         this._updateCounter();
       });
       // Image errors do not bubble; capture them and reveal the initials underneath.
-      this._els.cards.addEventListener("error", (ev) => {
-        const img = ev.target;
-        if (img && img.tagName === "IMG" && img.dataset.avatar !== undefined) {
-          this._brokenImages.add(img.dataset.avatar);
-          img.remove();
-        }
-      }, true);
+      this._els.cards.addEventListener("error", (ev) => this._avatarError(ev), true);
+      this._els.recipientPicker.addEventListener("error", (ev) => this._avatarError(ev), true);
       // Sending only happens here, on an explicit click.
       this._els.send.addEventListener("click", () => this._send());
       this._els.cards.addEventListener("click", (ev) => {
@@ -823,12 +895,9 @@
         testButton += `<div class="feedback ${escapeHtml(testResult.kind)}" role="status">${escapeHtml(testResult.text)}</div>`;
       }
 
-      const picture = recipient.picture && !this._brokenImages.has(recipient.picture)
-        ? `<img src="${escapeHtml(recipient.picture)}" alt="" data-avatar="${escapeHtml(recipient.picture)}">`
-        : "";
       return `
         <article class="card" data-recipient="${escapeHtml(recipient.key)}">
-          <h3 class="profile-header"><span class="profile-row"><span class="avatar" aria-hidden="true" style="background-color: ${avatarColor(recipient.name)}"><span>${escapeHtml(initials(recipient.name))}</span>${picture}</span><span class="profile-name">${escapeHtml(recipient.name)}</span></span><span class="badge ${this._badgeClass(recipient.status)}">${escapeHtml(this._stateText(recipient.status, labels))}</span></h3>
+          <h3 class="profile-header"><span class="profile-row">${this._avatarHtml(recipient)}<span class="profile-name">${escapeHtml(recipient.name)}</span></span><span class="badge ${this._badgeClass(recipient.status)}">${escapeHtml(this._stateText(recipient.status, labels))}</span></h3>
           <div class="big">${escapeHtml(count)} <small>${escapeHtml(labels.count)}</small></div>
           <dl>${rows.join("")}</dl>
           <div class="history"><h4>${escapeHtml(labels.history)}</h4>${history}</div>
@@ -886,19 +955,226 @@
       this._els.send.disabled = this._sending;
 
       const selectable = recipients.filter((r) => r.notify);
-      const options = (selectable.length > 1 ? [`<option value="__all__">${escapeHtml(labels.all)}</option>`] : []).concat(
-        selectable.map((r) => `<option value="${escapeHtml(r.notify)}">${escapeHtml(r.name)}</option>`)
-      );
-      const html = options.join("");
-      if (this._els.recipient.innerHTML !== html) this._els.recipient.innerHTML = html;
       const valid = selectable.map((r) => r.notify);
       if (!(this._recipient === "__all__" && selectable.length > 1) && !valid.includes(this._recipient)) {
         this._recipient = selectable.length > 1 ? "__all__" : valid[0] || "";
       }
-      this._els.recipient.value = this._recipient;
+      const previous = this._pickerOptions[this._pickerActive];
+      this._pickerOptions = (selectable.length > 1
+        ? [{ value: "__all__", name: labels.all, recipient: null }]
+        : []).concat(selectable.map((r) => ({ value: r.notify, name: r.name, recipient: r })));
+      if (!this._pickerOptions.length || !recipients.length) {
+        this._closePicker(false);
+      } else if (this._pickerOpen) {
+        let active = previous ? this._pickerOptions.findIndex((o) => o.value === previous.value) : -1;
+        if (active < 0) active = this._pickerOptions.findIndex((o) => o.value === this._recipient);
+        this._pickerActive = Math.max(0, active);
+      }
+      this._els.recipient.disabled = !this._pickerOptions.length;
+      this._renderPicker();
       this._renderQuick();
       this._updateCounter();
       this._showFeedback();
+    }
+
+    _avatarHtml(recipient) {
+      const picture = recipient.picture && !this._brokenImages.has(recipient.picture)
+        ? `<img src="${escapeHtml(recipient.picture)}" alt="" data-avatar="${escapeHtml(recipient.picture)}">`
+        : "";
+      return `<span class="avatar" aria-hidden="true" style="background-color: ${avatarColor(recipient.name)}"><span>${escapeHtml(initials(recipient.name))}</span>${picture}</span>`;
+    }
+
+    _avatarError(ev) {
+      const img = ev.target;
+      if (img && img.tagName === "IMG" && img.dataset.avatar !== undefined) {
+        const url = img.dataset.avatar;
+        this._brokenImages.add(url);
+        img.remove();
+        if (this.shadowRoot && typeof this.shadowRoot.querySelectorAll === "function") {
+          for (const other of this.shadowRoot.querySelectorAll("img[data-avatar]")) {
+            if (other.dataset.avatar === url) other.remove();
+          }
+        }
+      }
+    }
+
+    _pickerOptionHtml(option) {
+      const avatar = option.recipient
+        ? this._avatarHtml(option.recipient)
+        : '<span class="avatar avatar-group" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></span>';
+      return `${avatar}<span class="picker-name">${escapeHtml(option.name)}</span>`;
+    }
+
+    _renderPicker() {
+      const current = this._pickerOptions.find((o) => o.value === this._recipient);
+      const currentHtml = current ? this._pickerOptionHtml(current) : "";
+      if (this._pickerCurrentHtml !== currentHtml) {
+        this._els.recipientCurrent.innerHTML = currentHtml;
+        this._pickerCurrentHtml = currentHtml;
+      }
+      const html = this._pickerOptions.map((o, i) =>
+        `<div class="picker-option" role="option" id="recipient-option-${i}" data-option-index="${i}" data-value="${escapeHtml(o.value)}" aria-selected="${o.value === this._recipient}">${this._pickerOptionHtml(o)}<span class="picker-check" aria-hidden="true">✓</span></div>`
+      ).join("");
+      if (this._pickerListHtml !== html) {
+        const list = this._els.recipientList;
+        const scrollTop = list.scrollTop || 0;
+        list.innerHTML = html;
+        list.scrollTop = scrollTop;
+        this._pickerListHtml = html;
+      }
+      this._updatePickerActive(false);
+      if (this._pickerOpen) this._positionPicker();
+    }
+
+    _pickerElements() {
+      const list = this._els.recipientList;
+      return typeof list.querySelectorAll === "function" ? Array.from(list.querySelectorAll('[role="option"]')) : [];
+    }
+
+    _updatePickerActive(scroll) {
+      const list = this._els.recipientList;
+      this._pickerElements().forEach((el, i) => {
+        if (el.classList) el.classList.toggle("active", this._pickerOpen && i === this._pickerActive);
+      });
+      if (this._pickerOpen && this._pickerOptions[this._pickerActive]) {
+        list.setAttribute("aria-activedescendant", "recipient-option-" + this._pickerActive);
+        const el = this._pickerElements()[this._pickerActive];
+        if (scroll && el) {
+          // Scroll only the list, not the whole page.
+          const top = el.offsetTop;
+          const bottom = top + el.offsetHeight;
+          if (top < list.scrollTop) list.scrollTop = top;
+          else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+        }
+      } else if (typeof list.removeAttribute === "function") {
+        list.removeAttribute("aria-activedescendant");
+      }
+    }
+
+    _pickerContains(ev) {
+      if (!ev) return false;
+      const path = typeof ev.composedPath === "function" ? ev.composedPath() : [ev.target];
+      return path.includes(this._els.recipientPicker) || path.includes(this._els.recipientLabel);
+    }
+
+    _openPicker() {
+      if (this._pickerOpen || !this._pickerOptions.length) return;
+      this._pickerOpen = true;
+      this._pickerActive = Math.max(0, this._pickerOptions.findIndex((o) => o.value === this._recipient));
+      const list = this._els.recipientList;
+      list.hidden = false;
+      this._els.recipient.setAttribute("aria-expanded", "true");
+      this._positionPicker();
+      this._updatePickerActive(true);
+      if (typeof list.focus === "function") list.focus({ preventScroll: true });
+      const doc = this.ownerDocument;
+      if (doc && typeof doc.addEventListener === "function") {
+        this._pickerDoc = doc;
+        doc.addEventListener("pointerdown", this._onPickerOutside, true);
+        doc.addEventListener("click", this._onPickerOutside, true);
+        doc.addEventListener("focusin", this._onPickerOutside, true);
+        doc.addEventListener("scroll", this._onPickerReposition, true);
+      }
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("resize", this._onPickerReposition);
+      }
+    }
+
+    _closePicker(restoreFocus = false) {
+      if (!this._pickerOpen) return;
+      this._pickerOpen = false;
+      const doc = this._pickerDoc;
+      if (doc) {
+        doc.removeEventListener("pointerdown", this._onPickerOutside, true);
+        doc.removeEventListener("click", this._onPickerOutside, true);
+        doc.removeEventListener("focusin", this._onPickerOutside, true);
+        doc.removeEventListener("scroll", this._onPickerReposition, true);
+        this._pickerDoc = null;
+      }
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("resize", this._onPickerReposition);
+      }
+      this._els.recipientList.hidden = true;
+      this._els.recipient.setAttribute("aria-expanded", "false");
+      this._updatePickerActive(false);
+      if (restoreFocus && typeof this._els.recipient.focus === "function") {
+        this._els.recipient.focus({ preventScroll: true });
+      }
+    }
+
+    _positionPicker() {
+      const button = this._els.recipient;
+      const list = this._els.recipientList;
+      if (!this._pickerOpen || typeof button.getBoundingClientRect !== "function" || typeof window === "undefined") return;
+      const rect = button.getBoundingClientRect();
+      const height = window.innerHeight || 0;
+      if (!height) return;
+      const gap = 12;
+      const header = this.shadowRoot && typeof this.shadowRoot.querySelector === "function"
+        ? this.shadowRoot.querySelector("header") : null;
+      const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+      const below = height - rect.bottom - gap;
+      const above = rect.top - headerBottom - gap;
+      const desired = Math.min(320, list.scrollHeight + 2);
+      const up = below < desired && above > below;
+      if (list.classList) list.classList.toggle("up", up);
+      const available = Math.floor(up ? above : below);
+      list.style.maxHeight = Math.max(48, Math.min(320, available)) + "px";
+    }
+
+    _chooseRecipient(index) {
+      if (!this._pickerOpen) return;
+      const option = this._pickerOptions[index];
+      if (!option) return;
+      // Choosing a recipient only changes the form; sending requires Envoyer.
+      this._recipient = option.value;
+      this._closePicker(true);
+      this._renderPicker();
+      this._renderQuick();
+    }
+
+    _pickerKeydown(ev) {
+      const key = ev.key;
+      if (!this._pickerOpen) {
+        if (key === "ArrowDown" || key === "ArrowUp") {
+          ev.preventDefault();
+          this._openPicker();
+        }
+        return;
+      }
+      const last = this._pickerOptions.length - 1;
+      let next = null;
+      if (key === "ArrowDown") next = Math.min(last, this._pickerActive + 1);
+      else if (key === "ArrowUp") next = Math.max(0, this._pickerActive - 1);
+      else if (key === "Home") next = 0;
+      else if (key === "End") next = last;
+      else if (key === "Enter" || key === " " || key === "Spacebar") {
+        ev.preventDefault();
+        this._chooseRecipient(this._pickerActive);
+        return;
+      } else if (key === "Escape" || key === "Esc") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this._closePicker(true);
+        return;
+      } else if (key === "Tab") {
+        this._closePicker(true);
+        return;
+      } else if (typeof key === "string" && key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        const letter = key.toLocaleLowerCase();
+        for (let step = 1; step <= this._pickerOptions.length; step++) {
+          const i = (this._pickerActive + step) % this._pickerOptions.length;
+          if (this._pickerOptions[i].name.toLocaleLowerCase().startsWith(letter)) {
+            next = i;
+            break;
+          }
+        }
+      }
+      if (next !== null) {
+        ev.preventDefault();
+        this._pickerActive = next;
+        this._updatePickerActive(true);
+      }
     }
 
     _updateCounter() {
