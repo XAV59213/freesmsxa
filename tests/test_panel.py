@@ -185,7 +185,7 @@ async def test_options_flow_exposes_panel_options_and_keeps_them(native_hass):
 def test_panel_translations_and_manifest():
     manifest = json.loads((SOURCE / "manifest.json").read_text())
     assert "panel_custom" in manifest["dependencies"]
-    assert manifest["version"] == "6.12.14"
+    assert manifest["version"] == "6.13.0"
     for name in ("strings.json", "translations/en.json", "translations/fr.json"):
         data = json.loads((SOURCE / name).read_text())
         step = data["options"]["step"]["init"]
