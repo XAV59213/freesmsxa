@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_ACCESS_TOKEN, CONF_NAME, CONF_USERNAME
-from homeassistant.core import callback
+from homeassistant.core import callback, valid_entity_id
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.helpers import selector
 
@@ -19,7 +19,16 @@ from .const import (
     API_STATUS_OK,
     API_TIMEOUT,
     CONF_DEBUG,
+    CONF_QUICK_MESSAGES,
+    CONF_DISPLAY_NAME,
+    CONF_PANEL_ADMIN_ONLY,
+    CONF_PANEL_ENABLED,
+    CONF_PANEL_TITLE,
+    CONF_PERSON_ENTITY,
     CONF_PHONE_NUMBER,
+    DEFAULT_PANEL_ADMIN_ONLY,
+    DEFAULT_PANEL_ENABLED,
+    DEFAULT_PANEL_TITLE,
     CONF_SEND_TEST_SMS,
     CONF_TEST_MESSAGE,
     DEFAULT_TEST_MESSAGE,
@@ -213,7 +222,46 @@ class FreeSMSOptionsFlowHandler(config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manage the options."""
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            # Keep panel settings saved earlier when a submission omits them.
+            data = {
+                key: value
+                for key, value in self.config_entry.options.items()
+                if key in (CONF_PANEL_ENABLED, CONF_PANEL_TITLE, CONF_PANEL_ADMIN_ONLY)
+            }
+            data.update(user_input)
+            if CONF_PANEL_TITLE in data:
+                data[CONF_PANEL_TITLE] = (
+                    str(data[CONF_PANEL_TITLE] or "").strip() or DEFAULT_PANEL_TITLE
+                )
+            # Profile fields are optional: clearing them in the form unlinks the
+            # person or restores the automatic display name.
+            for key in (CONF_PERSON_ENTITY, CONF_DISPLAY_NAME):
+                value = data.get(key)
+                cleaned = value.strip() if isinstance(value, str) else ""
+                if cleaned:
+                    data[key] = cleaned
+                else:
+                    data.pop(key, None)
+            person = data.get(CONF_PERSON_ENTITY)
+            if person and (
+                not person.startswith("person.") or not valid_entity_id(str(person))
+            ):
+                form = await self.async_step_init()
+                form["errors"] = {CONF_PERSON_ENTITY: "invalid_person"}
+                return form
+            from .panel_api import parse_quick_messages
+
+            try:
+                quick = parse_quick_messages(user_input.get(CONF_QUICK_MESSAGES), strict=True)
+            except ValueError:
+                form = await self.async_step_init()
+                form["errors"] = {CONF_QUICK_MESSAGES: "invalid_quick_messages"}
+                return form
+            if quick:
+                data[CONF_QUICK_MESSAGES] = '\n'.join(quick)
+            else:
+                data.pop(CONF_QUICK_MESSAGES, None)
+            return self.async_create_entry(title="", data=data)
 
         return self.async_show_form(
             step_id="init",
@@ -230,6 +278,58 @@ class FreeSMSOptionsFlowHandler(config_entries.OptionsFlowWithReload):
                     Optional(
                         CONF_DEBUG,
                         default=self.config_entry.options.get(CONF_DEBUG, False),
+                    ): bool,
+                    Optional(
+                        CONF_PANEL_ENABLED,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_PANEL_ENABLED, DEFAULT_PANEL_ENABLED
+                            )
+                        },
+                    ): bool,
+                    Optional(
+                        CONF_PANEL_TITLE,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_PANEL_TITLE, DEFAULT_PANEL_TITLE
+                            )
+                        },
+                    ): str,
+                    Optional(
+                        CONF_PERSON_ENTITY,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_PERSON_ENTITY
+                            )
+                        },
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="person")
+                    ),
+                    Optional(
+                        CONF_DISPLAY_NAME,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_DISPLAY_NAME, ""
+                            )
+                        },
+                    ): selector.TextSelector(),
+                    Optional(
+                        CONF_QUICK_MESSAGES,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_QUICK_MESSAGES, ""
+                            )
+                        },
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(multiline=True)
+                    ),
+                    Optional(
+                        CONF_PANEL_ADMIN_ONLY,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_PANEL_ADMIN_ONLY, DEFAULT_PANEL_ADMIN_ONLY
+                            )
+                        },
                     ): bool,
                 }
             ),

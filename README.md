@@ -32,6 +32,7 @@
 - 🔍 Diagnostics téléchargeables (clé API masquée) + option logs debug
 - 🔘 Bouton test SMS personnalisable
 - 📱 Carte Lovelace native **Envoyer un SMS** (`custom:freesmsxa-send-card`)
+- 📌 Panneau latéral **Free Mobile SMS** dans le menu de gauche (désactivable dans les options)
 - 🔁 Reconfiguration de la clé API sans supprimer l’entrée
 
 ---
@@ -156,6 +157,43 @@ type: custom:freesmsxa-send-card
 Si la carte n’apparaît pas : **Paramètres → Tableaux de bord → ⋮ → Ressources** et ajoute `/freesmsxa/freesmsxa-send-card.js` en module JavaScript, puis redémarre l’app.
 
 Compteur 160 caractères intégré. Destinataires détectés automatiquement, option **TOUS LE MONDE !**.
+
+---
+
+## 📌 Panneau latéral — Free Mobile SMS
+
+L'intégration peut ajouter une entrée **Free Mobile SMS** dans le menu de gauche de Home Assistant. Le panneau reprend les informations de la carte « Téléphone portable » :
+
+- **une carte par destinataire**, détecté automatiquement parmi les lignes Free Mobile SMS XA configurées (aucun nom ni aucune entité à saisir) : état, nombre de SMS envoyés, SMS du jour, dernier envoi, entité `notify`, historique des derniers SMS (date, envoyé ou échec, longueur, motif d'échec) ;
+- un bouton **Test SMS** sur chaque carte, même si l'entité bouton de test est désactivée dans le registre (elle est désactivée par défaut) ;
+- un historique affichant les **4 derniers SMS**, avec **Voir plus** / **Voir moins** pour consulter jusqu'aux 50 entrées conservées, et les filtres **Tous**, **Envoyés** et **Échecs** ;
+- l'**entité de mise à jour** de l'intégration fournie par HACS, si elle existe ;
+- un bloc **Envoyer un message** : choix du destinataire (ou **Tous les destinataires**), texte, bouton **Envoyer**.
+
+Un résumé en haut du panneau indique le nombre total de SMS envoyés aujourd'hui par toutes les lignes, le nombre d'échecs dans l'historique conservé (50 entrées maximum par ligne) et le nombre de lignes actuellement en erreur ou ayant atteint leur quota.
+
+**Test SMS** : un clic affiche le destinataire et le message de test configuré pour la ligne. Le SMS part uniquement après un clic sur **Confirmer l'envoi**. Le panneau utilise une commande WebSocket propre à l'intégration, limitée à la ligne choisie ; il n'est pas nécessaire d'activer l'entité bouton. L'utilisateur doit avoir l'autorisation de contrôler la ligne et d'accéder au panneau. L'entité bouton existante continue de fonctionner normalement lorsqu'elle est activée.
+
+Le formulaire envoie le message uniquement lorsque tu cliques sur **Envoyer**, via l'action `notify.send_message` de l'entité notify de la ligne.
+
+**Messages rapides** : dans les options de chaque ligne, saisis un message par ligne dans **Messages rapides du panneau latéral** (`quick_messages`). Ce champ est vide par défaut et les messages sont enregistrés dans les options de la ligne. Dans le formulaire **Envoyer un message**, un clic sur un message rapide remplit le champ de texte, que tu peux encore modifier avant de cliquer sur **Envoyer**. Si **Tous les destinataires** est sélectionné, le formulaire réunit les messages rapides de toutes les lignes, sans doublons. Vide le champ de l'option pour supprimer ces messages.
+
+**Photo de profil et nom** : chaque carte affiche un avatar rond et le nom du destinataire.
+
+- **Personne associée (facultatif)** (`person_entity`) : dans les options de la ligne, choisis une entité `person` de Home Assistant. Le panneau affiche sa photo de profil et son nom. Les noms et photos suivent les modifications faites dans Home Assistant.
+- **Nom affiché personnalisé (facultatif)** (`display_name`) : remplace le nom affiché, tout en conservant la photo de la personne associée.
+- Sans personne associée, avec une personne introuvable ou si l'image ne se charge pas, le panneau affiche un rond coloré avec les initiales. Sans nom personnalisé ni personne associée, le nom de la ligne est utilisé.
+- Vide ces deux champs pour revenir à l'affichage automatique. Ces réglages sont propres à chaque ligne.
+
+**Réglages** : **Paramètres > Appareils et services > Free Mobile SMS XA > Configurer** (options d'une ligne) :
+
+- **Afficher le panneau latéral Free Mobile SMS** (`panel_enabled`) : activé par défaut. Avec plusieurs lignes, le panneau reste affiché tant qu'au moins une ligne l'active ; pour le masquer, désactive-le sur chaque ligne.
+- **Titre du panneau latéral** (`panel_title`) : `Free Mobile SMS` par défaut.
+- **Personne associée** et **nom affiché personnalisé** : voir ci-dessus.
+- **Messages rapides du panneau latéral** (`quick_messages`) : un message par ligne, voir ci-dessus.
+- **Réserver le panneau latéral aux administrateurs** (`panel_admin_only`) : désactivé par défaut.
+
+Le changement d'option recharge la ligne et met le panneau à jour. Le panneau est retiré quand la dernière ligne est déchargée ou supprimée. Il suit le thème clair ou sombre et s'adapte au téléphone.
 
 ---
 

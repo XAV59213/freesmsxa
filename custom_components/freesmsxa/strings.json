@@ -68,13 +68,29 @@
         "title": "Free Mobile SMS XA options",
         "data": {
           "test_message": "Test SMS message",
-          "debug": "Enable debug logging"
+          "debug": "Enable debug logging",
+          "panel_enabled": "Show the Free Mobile SMS sidebar panel",
+          "panel_title": "Sidebar panel title",
+          "panel_admin_only": "Restrict the sidebar panel to administrators",
+          "person_entity": "Linked person (optional)",
+          "display_name": "Custom display name (optional)",
+          "quick_messages": "Quick messages for the sidebar panel (optional)"
         },
         "data_description": {
           "test_message": "Text sent only when the Test SMS button is pressed.",
-          "debug": "Enable integration debug logging without SMS content or line user IDs."
+          "debug": "Enable integration debug logging without SMS content or line user IDs.",
+          "panel_enabled": "Adds a Free Mobile SMS entry to the sidebar. With several lines, the panel is shown if at least one line enables it.",
+          "panel_title": "Name displayed in the sidebar (Free Mobile SMS by default).",
+          "panel_admin_only": "When enabled, only administrators see the panel.",
+          "person_entity": "Choose a Home Assistant person to show their profile picture and name in the sidebar panel. Clear this field to unlink them.",
+          "display_name": "Overrides the name shown in the sidebar panel. Leave empty to use the linked person or the line name.",
+          "quick_messages": "One message per line, up to 1000 characters each. For example: \"I have arrived\", \"Call me back\", \"I am going to be late\". Clicking a quick message only fills in the text field."
         }
       }
+    },
+    "error": {
+      "invalid_person": "Choose a person entity.",
+      "invalid_quick_messages": "Each quick message must be at most 1000 characters."
     }
   },
   "entity": {

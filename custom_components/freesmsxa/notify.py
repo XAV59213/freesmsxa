@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import FreeSMSConfigEntry
-from .helpers import async_send_and_record, build_device_info
+from .helpers import async_send_and_record, build_device_info, profile_attributes
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +33,12 @@ class FreeSMSNotifyEntity(NotifyEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "sms"
+    _unrecorded_attributes = frozenset({"person_entity", "display_name"})
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Expose the optional panel profile even if the sensors are disabled."""
+        return profile_attributes(self._entry)
 
     def __init__(self, entry: FreeSMSConfigEntry) -> None:
         self._entry = entry

@@ -6,14 +6,16 @@ import asyncio
 import logging
 import re
 from functools import partial
-from typing import TYPE_CHECKING, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, valid_entity_id
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from .const import (
+    CONF_DISPLAY_NAME,
+    CONF_PERSON_ENTITY,
     API_RETRY_DELAY,
     API_RETRY_STATUSES,
     API_STATUS_ERRORS,
@@ -222,3 +224,16 @@ async def async_send_and_record(
             "status": status,
         },
     )
+
+
+def profile_attributes(entry: Any) -> dict[str, str]:
+    """Optional panel profile configured for one line."""
+    options = entry.options or {}
+    result: dict[str, str] = {}
+    person = options.get(CONF_PERSON_ENTITY)
+    if isinstance(person, str) and person.startswith("person.") and valid_entity_id(person):
+        result[CONF_PERSON_ENTITY] = person
+    display = options.get(CONF_DISPLAY_NAME)
+    if isinstance(display, str) and display.strip():
+        result[CONF_DISPLAY_NAME] = display.strip()
+    return result

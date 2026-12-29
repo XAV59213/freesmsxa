@@ -10,7 +10,8 @@
   "config_flow": true,
   "dependencies": [
     "frontend",
-    "http"
+    "http",
+    "panel_custom"
   ],
   "documentation": "https://github.com/XAV59213/freesmsxa",
   "integration_type": "service",
@@ -19,5 +20,5 @@
   "requirements": [
     "freesms>=0.2.0"
   ],
-  "version": "6.12.14"
+  "version": "6.13.0"
 }

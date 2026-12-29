@@ -23,7 +23,7 @@ from .const import (
     SERVICE_SEND_SMS,
 )
 from .api import FreeClient, SMSClient
-from .frontend import JSModuleRegistration
+from .frontend import JSModuleRegistration, async_sync_panel
 from .helpers import apply_debug_logging, build_device_info
 from .migration import async_migrate_notify_name
 from .schema import Required, Schema
@@ -113,6 +113,9 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             }
         ),
     )
+    from .panel_api import async_register_panel_api
+
+    async_register_panel_api(hass)
     await JSModuleRegistration(hass).async_register()
     return True
 
@@ -147,9 +150,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeSMSConfigEntry) -> b
 
     async_migrate_notify_name(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # The entry being set up is not yet listed by async_loaded_entries.
+    await async_sync_panel(hass, including_entry=entry)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: FreeSMSConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        # Keep the panel while another line stays loaded.
+        await async_sync_panel(hass, excluding_entry_id=entry.entry_id)
+    return unloaded
