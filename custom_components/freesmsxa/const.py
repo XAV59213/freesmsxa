@@ -14,7 +14,7 @@ PLATFORMS = ["notify", "sensor", "button"]
 
 MANUFACTURER = "Free Mobile"
 MODEL = "SMS Gateway"
-VERSION = "6.13.1"
+VERSION = "6.13.2"
 
 SERVICE_SEND_SMS = "send_sms"
 ATTR_TARGET = "target"
