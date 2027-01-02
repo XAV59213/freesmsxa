@@ -1,3 +1,4 @@
+# Historique : HA 2025.12.0 n'est plus pris en charge (minimum 2026.12.2).
 # Environnement séparé Python 3.13 ; ne pas combiner avec requirements-test.txt.
 homeassistant==2025.12.0
 freesms==0.3.0

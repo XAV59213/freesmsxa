@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Callable
 from functools import partial
 from typing import TYPE_CHECKING, Any, NoReturn
 
@@ -71,6 +72,15 @@ def build_device_info(username: str, alias: str | None) -> DeviceInfo:
         sw_version=VERSION,
         entry_type=DeviceEntryType.SERVICE,
     )
+
+
+def device_info_data(device_info: DeviceInfo) -> dict[str, Any]:
+    """Read device metadata using the API supported by the running HA version."""
+    if isinstance(device_info, dict):
+        # Older HA versions, where DeviceInfo was a TypedDict.
+        return {str(key): value for key, value in device_info.items()}
+    convert: Callable[[], dict[str, Any]] = getattr(device_info, "as_dict")
+    return convert()
 
 
 def apply_debug_logging(enabled: bool) -> None:

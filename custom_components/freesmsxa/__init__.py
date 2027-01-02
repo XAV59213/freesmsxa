@@ -24,7 +24,7 @@ from .const import (
 )
 from .api import FreeClient, SMSClient
 from .frontend import JSModuleRegistration, async_sync_panel
-from .helpers import apply_debug_logging, build_device_info
+from .helpers import apply_debug_logging, build_device_info, device_info_data
 from .migration import async_migrate_notify_name
 from .schema import Required, Schema
 
@@ -137,7 +137,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeSMSConfigEntry) -> b
     )
 
     device_registry = async_get_device_registry(hass)
-    device_info = build_device_info(username, alias)
+    device_info = device_info_data(build_device_info(username, alias))
     device_registry.async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers=device_info["identifiers"],

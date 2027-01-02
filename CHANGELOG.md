@@ -4,6 +4,20 @@ All notable changes to the Free Mobile SMS XA Home Assistant integration will be
 
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
+## [6.13.2] - 2027-01-02
+
+### FR
+
+- Home Assistant 2026.12.2 minimum requis, pour intégrer le correctif de sécurité orjson.
+- Les informations d’appareil sont lues sans les accès de type dictionnaire dépréciés à `DeviceInfo`.
+- Le capteur d’état prend en charge le changement d’`entity_id` sur place et conserve ses compteurs et son historique.
+
+### EN
+
+- Home Assistant 2026.12.2 or later is required, including the orjson security fix.
+- Device information is read without the deprecated dictionary-style access to `DeviceInfo`.
+- The status sensor supports changing its `entity_id` in place and retains its counters and history.
+
 ## [6.13.1] - 2026-12-29
 
 ### FR
