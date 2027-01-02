@@ -39,7 +39,7 @@ async def native_notify(hass, entry, language="en"):
 
 def old_notify(hass, entry, original_name, *, name=None, disabled=False):
     device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id,
-        identifiers={("freesmsxa", f"freesmsxa_{entry.data['username']}")}, name=helpers.build_device_info(entry.data["username"], entry.data.get("name"))["name"])
+        identifiers={("freesmsxa", f"freesmsxa_{entry.data['username']}")}, name=helpers.device_info_data(helpers.build_device_info(entry.data["username"], entry.data.get("name")))["name"])
     registry = er.async_get(hass)
     old = registry.async_get_or_create("notify", "freesmsxa", f"freesmsxa_notify_{entry.data['username']}",
         config_entry=entry, suggested_object_id="legacy_unchanged", original_name=original_name,
@@ -165,7 +165,7 @@ async def test_fresh_entry_defaults_private_and_native_action_targets_stable(nat
 
 @pytest.mark.parametrize("alias", [None, "", "  ", "12345678", " 12345678 ", DEFAULT_LINE_NAME])
 def test_device_default_does_not_expose_user_id(alias):
-    assert helpers.build_device_info("12345678", alias)["name"] == DEFAULT_LINE_NAME
+    assert helpers.device_info_data(helpers.build_device_info("12345678", alias))["name"] == DEFAULT_LINE_NAME
 
 
 @pytest.mark.asyncio

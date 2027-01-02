@@ -21,7 +21,7 @@ from .const import (
     SMS_LOG_MAX,
     SMS_MAX_LENGTH,
 )
-from .helpers import async_send_and_record, build_device_info
+from .helpers import async_send_and_record, build_device_info, device_info_data
 from .schema import Required
 
 _REGISTERED = "_panel_api_registered"
@@ -111,7 +111,7 @@ def websocket_panel_data(
                 d.id for d in dr.async_entries_for_config_entry(devices, entry.entry_id)
             ],
             "entity_ids": [e.entity_id for e in _entities(hass, entry)],
-            "device_name": build_device_info(runtime.username, runtime.alias).get("name"),
+            "device_name": device_info_data(build_device_info(runtime.username, runtime.alias)).get("name"),
             "quick_messages": parse_quick_messages(entry.options.get(CONF_QUICK_MESSAGES)),
             "can_send_test": _allowed(hass, connection, entry, control=True),
             "test_message": configured_test_message(entry),

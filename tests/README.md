@@ -8,6 +8,7 @@ python3.14 -m venv .venv
 COVERAGE_FILE=.coverage-current .venv/bin/python -m pytest -q --cov=custom_components.freesmsxa --cov-branch --cov-report=json:coverage-current.json
 .venv/bin/python -m mypy
 node tests/check_frontend.cjs
+# Ancien scénario historique : le minimum pris en charge est maintenant HA 2026.12.2.
 python3.13 -m venv .venv-ha2025
 .venv-ha2025/bin/pip install -r requirements-test-ha2025.txt
 .venv-ha2025/bin/pip install mypy==2.4.1

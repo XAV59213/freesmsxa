@@ -6,7 +6,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import CONF_NAME, CONF_USERNAME, EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
@@ -175,6 +175,14 @@ class FreeSMSSensor(RestoreEntity, SensorEntity):
             self._attr_native_value = last_state.state
         self._rollover_today()
         self._refresh_attributes()
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Retain in-memory status when Home Assistant renames this entity."""
+        # Older Home Assistant versions do not define this hook.
+        hook = getattr(super(), "async_entity_id_changed", None)
+        if callable(hook):
+            hook(old_entity_id)
 
     def notify_sent(self, message: str = "") -> None:
         """Record a successfully sent SMS."""

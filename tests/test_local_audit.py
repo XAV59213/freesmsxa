@@ -10,6 +10,7 @@ import homeassistant  # Initialize HA compatibility shims before importing the i
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from custom_components.freesmsxa.helpers import device_info_data
 from custom_components import freesmsxa as integration
 from custom_components.freesmsxa import helpers, config_flow, diagnostics, sensor, button, notify
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -173,7 +174,7 @@ async def test_platform_entities(entry):
         await module.async_setup_entry(NS(),entry,added.extend)
     assert len(added)==5
     assert len({e.unique_id for e in added})==5
-    assert len({tuple(e.device_info["identifiers"])[0] for e in added})==1
+    assert len({tuple(device_info_data(e.device_info)["identifiers"])[0] for e in added})==1
     assert notify.FreeSMSNotifyEntity(entry).has_entity_name is True
     assert all(e.available for e in added)
 
